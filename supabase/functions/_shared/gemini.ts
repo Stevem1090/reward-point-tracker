@@ -82,26 +82,52 @@ function apiKey(): string {
   return key;
 }
 
-/** POST with one retry on Google's transient 500/503/504 overload responses. */
+/** Google sometimes stalls instead of answering; give up well before the 150s function limit. */
+export const GEMINI_TIMEOUT_MS = 25_000;
+const FALLBACK_STATUSES = [429, 500, 503, 504];
+
+/** POST with one short retry on transient overload; a stall becomes a 504. */
 async function post(url: string, body: string): Promise<Response> {
   const key = apiKey();
-  const call = () => fetch(url, { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body });
+  const call = async () => {
+    // The timer covers waiting for Google to start answering; a stream may then run on.
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), GEMINI_TIMEOUT_MS);
+    try {
+      return await fetch(url, { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body, signal: ctrl.signal });
+    } catch (e) {
+      if (ctrl.signal.aborted) throw new GeminiError('Google Gemini took too long to reply', 504);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   let res = await call();
-  for (const wait of [1500, 3000]) {
-    if (![500, 503, 504].includes(res.status)) break;
+  if ([500, 503].includes(res.status)) {
     await res.body?.cancel();
-    await new Promise((r) => setTimeout(r, wait));
+    await new Promise((r) => setTimeout(r, 1500));
     res = await call();
   }
   await requireGeminiResponse(res);
   return res;
 }
 
+/** Tries the requested model, then the lite model when Google is overloaded or stalls. */
+async function postWithFallback(model: string, stream: boolean, body: string): Promise<Response> {
+  try {
+    return await post(geminiUrl(model, stream), body);
+  } catch (e) {
+    if (model === GEMINI_LITE_MODEL || !(e instanceof GeminiError) || !FALLBACK_STATUSES.includes(e.status)) throw e;
+    console.warn(`${model} unavailable (${e.status}: ${e.message}); falling back to ${GEMINI_LITE_MODEL}`);
+    return await post(geminiUrl(GEMINI_LITE_MODEL, stream), body);
+  }
+}
+
 const textOf = (data: any): string =>
   (data?.candidates?.[0]?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('');
 
 export async function geminiText(req: GeminiRequest): Promise<string> {
-  const res = await post(geminiUrl(req.model ?? GEMINI_MODEL), await buildBody(req));
+  const res = await postWithFallback(req.model ?? GEMINI_MODEL, false, await buildBody(req));
   const text = textOf(await res.json());
   if (!text) throw new Error('Google Gemini returned an empty reply');
   return text;
@@ -118,7 +144,7 @@ export async function geminiJson<T = any>(req: GeminiRequest & { schema: Record<
 
 /** Streams only the answer text as a plain-text ReadableStream. */
 export async function geminiStream(req: GeminiRequest): Promise<ReadableStream<Uint8Array>> {
-  const res = await post(geminiUrl(req.model ?? GEMINI_MODEL, true), await buildBody(req));
+  const res = await postWithFallback(req.model ?? GEMINI_MODEL, true, await buildBody(req));
   if (!res.body) throw new Error('Google returned no stream');
   const body = res.body;
   const encoder = new TextEncoder();
