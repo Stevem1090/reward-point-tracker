@@ -1,0 +1,2 @@
+ALTER TABLE public.bills DROP CONSTRAINT IF EXISTS bills_frequency_check;
+ALTER TABLE public.bills ADD CONSTRAINT bills_frequency_check CHECK (frequency = ANY (ARRAY['daily','weekly','monthly','yearly','one-time','custom']));
