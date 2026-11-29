@@ -689,6 +689,59 @@ export type Database = {
           },
         ]
       }
+      household_members: {
+        Row: {
+          age: number | null
+          allergies: string | null
+          cooking_notes: string | null
+          created_at: string
+          dislikes: string | null
+          family_id: string
+          id: string
+          loves: string | null
+          name: string
+          relationship: string | null
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          age?: number | null
+          allergies?: string | null
+          cooking_notes?: string | null
+          created_at?: string
+          dislikes?: string | null
+          family_id?: string
+          id?: string
+          loves?: string | null
+          name: string
+          relationship?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          age?: number | null
+          allergies?: string | null
+          cooking_notes?: string | null
+          created_at?: string
+          dislikes?: string | null
+          family_id?: string
+          id?: string
+          loves?: string | null
+          name?: string
+          relationship?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "household_members_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       incomes: {
         Row: {
           active: boolean
@@ -748,10 +801,52 @@ export type Database = {
         }
         Relationships: []
       }
+      meal_day_guidelines: {
+        Row: {
+          created_at: string
+          day_of_week: string
+          default_member_ids: string[]
+          family_id: string
+          guideline: string
+          id: string
+          skip: boolean
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          day_of_week: string
+          default_member_ids?: string[]
+          family_id?: string
+          guideline?: string
+          id?: string
+          skip?: boolean
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          day_of_week?: string
+          default_member_ids?: string[]
+          family_id?: string
+          guideline?: string
+          id?: string
+          skip?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meal_day_guidelines_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meal_plans: {
         Row: {
           approved_at: string | null
           created_at: string
+          day_plan: Json | null
           family_id: string
           id: string
           status: string
@@ -761,6 +856,7 @@ export type Database = {
         Insert: {
           approved_at?: string | null
           created_at?: string
+          day_plan?: Json | null
           family_id?: string
           id?: string
           status?: string
@@ -770,6 +866,7 @@ export type Database = {
         Update: {
           approved_at?: string | null
           created_at?: string
+          day_plan?: Json | null
           family_id?: string
           id?: string
           status?: string

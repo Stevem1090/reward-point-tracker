@@ -1,0 +1,83 @@
+// Pure helpers for the meal plan generator (no Deno/npm imports so Vitest can test them).
+
+export const ALL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
+export interface Diner {
+  name: string;
+  age?: number | null;
+  relationship?: string | null;
+  loves?: string | null;
+  dislikes?: string | null;
+  allergies?: string | null;
+  cooking_notes?: string | null;
+}
+
+export interface DayPlan {
+  day: string;
+  diners: Diner[];
+  guideline?: string | null;
+}
+
+export interface HistoryMeal {
+  meal_name: string;
+  week_start_date: string; // YYYY-MM-DD (Monday)
+}
+
+export const DEFAULT_SERVINGS = 4;
+
+/** Whole weeks between a past plan's Monday and the target Monday (1 = last week). */
+export function weeksBefore(pastWeekStart: string, targetWeekStart: string): number {
+  const ms = Date.parse(targetWeekStart + "T00:00:00Z") - Date.parse(pastWeekStart + "T00:00:00Z");
+  return Math.round(ms / (7 * 24 * 3600 * 1000));
+}
+
+/**
+ * Recency decay: meals from last week are hard-blocked; meals from 2–3 weeks ago are a soft
+ * "prefer something fresher" signal; anything older is free to use.
+ */
+export function bucketRecentMeals(history: HistoryMeal[], targetWeekStart: string) {
+  const hard = new Set<string>();
+  const soft = new Map<string, number>();
+  for (const m of history) {
+    const name = m.meal_name?.trim();
+    if (!name) continue;
+    const w = weeksBefore(m.week_start_date, targetWeekStart);
+    if (w === 1) hard.add(name);
+    else if (w === 2 || w === 3) {
+      const prev = soft.get(name);
+      if (prev === undefined || w < prev) soft.set(name, w);
+    }
+  }
+  for (const name of hard) soft.delete(name);
+  return {
+    hardBlock: [...hard],
+    softAvoid: [...soft.entries()].map(([name, weeksAgo]) => ({ name, weeksAgo })),
+  };
+}
+
+/** Portions follow the number of people eating that day. */
+export function servingsFor(plan: DayPlan | undefined): number {
+  const n = plan?.diners?.length ?? 0;
+  return n > 0 ? n : DEFAULT_SERVINGS;
+}
+
+export const normaliseMealName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+export function isHardBlocked(mealName: string, hardBlock: string[]): boolean {
+  const n = normaliseMealName(mealName);
+  return hardBlock.some((h) => normaliseMealName(h) === n);
+}
+
+export function describeDiner(d: Diner): string {
+  const bits = [d.name];
+  const who = [d.relationship, d.age != null ? `age ${d.age}` : null].filter(Boolean).join(", ");
+  if (who) bits.push(`(${who})`);
+  const prefs = [
+    d.loves ? `loves: ${d.loves}` : null,
+    d.dislikes ? `dislikes: ${d.dislikes}` : null,
+    d.allergies ? `ALLERGIES: ${d.allergies}` : null,
+    d.cooking_notes ? `notes: ${d.cooking_notes}` : null,
+  ].filter(Boolean);
+  if (prefs.length) bits.push("— " + prefs.join("; "));
+  return bits.join(" ");
+}

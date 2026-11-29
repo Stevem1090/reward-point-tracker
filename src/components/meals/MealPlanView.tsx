@@ -12,6 +12,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Loader2, Sparkles, Check, RefreshCw, Trash2, PenLine, X, AlertTriangle, Plus } from 'lucide-react';
 import { IngredientSearchDrawer } from './IngredientSearchDrawer';
+import { WhosInDialog } from './WhosInDialog';
+import { StoredDayPlan, toDayPlanInputs, useHouseholdMembers } from '@/hooks/useHousehold';
 import { DAYS_OF_WEEK, MealWithRecipeCard, DayOfWeek, Ingredient, MealType } from '@/types/meal';
 import { scaleIngredients } from '@/utils/scaleIngredients';
 import { toast } from '@/lib/toast';
@@ -52,9 +54,12 @@ import {
 
 interface MealPlanViewProps {
   weekStartDate: string;
+  onOpenSetup?: () => void;
 }
 
-export function MealPlanView({ weekStartDate }: MealPlanViewProps) {
+export function MealPlanView({ weekStartDate, onOpenSetup }: MealPlanViewProps) {
+  const [whosInOpen, setWhosInOpen] = useState(false);
+  const { data: householdMembers = [] } = useHouseholdMembers();
   const queryClient = useQueryClient();
   const { useMealPlanForWeek, createMealPlan, createBlankMealPlan, approveMealPlan, deleteMealPlan, saveAIRecipesToLibrary, reorderMeals, replaceMeal, deleteMeal, addMealToDay } = useMealPlans();
   const { data: mealPlan, isLoading, error, refetch } = useMealPlanForWeek(weekStartDate);
@@ -116,7 +121,9 @@ export function MealPlanView({ weekStartDate }: MealPlanViewProps) {
   const isFinalising = finalisingStep !== null;
   const isDeleting = deleteMealPlan.isPending;
 
-  const handleGeneratePlan = async () => {
+  const handleGeneratePlan = () => setWhosInOpen(true);
+
+  const handleConfirmWhosIn = async (dayPlan: StoredDayPlan[], notes: string) => {
     try {
       let planId = mealPlan?.id;
       
@@ -127,10 +134,14 @@ export function MealPlanView({ weekStartDate }: MealPlanViewProps) {
       }
       
       // Call AI to generate meals
+      await (supabase as any).from('meal_plans').update({ day_plan: dayPlan }).eq('id', planId);
       await generateMealPlan.mutateAsync({
         mealPlanId: planId,
         weekStartDate,
+        preferences: notes.trim() || undefined,
+        dayPlans: toDayPlanInputs(dayPlan, householdMembers),
       });
+      setWhosInOpen(false);
     } catch (error) {
       console.error('Failed to generate plan:', error);
     }
@@ -565,9 +576,22 @@ export function MealPlanView({ weekStartDate }: MealPlanViewProps) {
     );
   }
 
+  const whosInDialog = (
+    <WhosInDialog
+      open={whosInOpen}
+      onOpenChange={setWhosInOpen}
+      initial={(mealPlan as any)?.day_plan ?? null}
+      busy={isGenerating || createMealPlan.isPending}
+      onConfirm={handleConfirmWhosIn}
+      onOpenSetup={() => { setWhosInOpen(false); onOpenSetup?.(); }}
+    />
+  );
+
   // Empty state - no plan exists
   if (!mealPlan || mealPlan.meals.length === 0) {
     return (
+      <>
+      {whosInDialog}
       <Card className="border-dashed">
         <CardHeader className="text-center">
           <CardTitle className="text-xl">No meal plan yet</CardTitle>
@@ -615,11 +639,13 @@ export function MealPlanView({ weekStartDate }: MealPlanViewProps) {
           </Button>
         </CardContent>
       </Card>
+      </>
     );
   }
 
   return (
     <div className="space-y-4">
+      {whosInDialog}
       {/* Status banner for approved plans */}
       {isPlanFinalised && !isBannerDismissed && (
         <Card className="bg-green-50 border-green-200 dark:bg-green-950 dark:border-green-800">

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { DayOfWeek, MealSourceType } from '@/types/meal';
 import { toast } from '@/lib/toast';
+import { DayPlanInput, HouseholdMember, StoredDayPlan, toDayPlanInputs } from '@/hooks/useHousehold';
 
 interface RejectedMealInfo {
   name: string;
@@ -15,6 +16,7 @@ interface GenerateMealPlanParams {
   excludeMeals?: string[];
   rejectedMeals?: RejectedMealInfo[];
   daysToRegenerate?: DayOfWeek[];
+  dayPlans?: DayPlanInput[];
 }
 
 interface GeneratedMeal {
@@ -35,7 +37,15 @@ export function useAIMealGeneration() {
   const queryClient = useQueryClient();
 
   const generateMealPlan = useMutation({
-    mutationFn: async ({ mealPlanId, weekStartDate, preferences, excludeMeals, rejectedMeals, daysToRegenerate }: GenerateMealPlanParams) => {
+    mutationFn: async ({ mealPlanId, weekStartDate, preferences, excludeMeals, rejectedMeals, daysToRegenerate, dayPlans }: GenerateMealPlanParams) => {
+      // Regenerating some days reuses the week's saved "who's eating" choices.
+      if (!dayPlans) {
+        const [{ data: plan }, { data: members }] = await Promise.all([
+          (supabase as any).from('meal_plans').select('day_plan').eq('id', mealPlanId).maybeSingle(),
+          (supabase as any).from('household_members').select('*'),
+        ]);
+        if (plan?.day_plan) dayPlans = toDayPlanInputs(plan.day_plan as StoredDayPlan[], (members || []) as HouseholdMember[]);
+      }
       // Get auth token for edge function
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Not authenticated');
@@ -49,7 +59,7 @@ export function useAIMealGeneration() {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${session.access_token}`,
           },
-          body: JSON.stringify({ preferences, excludeMeals, rejectedMeals, daysToRegenerate }),
+          body: JSON.stringify({ preferences, excludeMeals, rejectedMeals, daysToRegenerate, weekStartDate, dayPlans }),
         }
       );
 
