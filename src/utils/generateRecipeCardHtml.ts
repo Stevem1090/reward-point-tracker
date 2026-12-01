@@ -1,6 +1,6 @@
 import { recipeCardTemplate } from '@/templates/recipeCardTemplate';
 import { Ingredient } from '@/types/meal';
-import { scaleIngredients, formatIngredient } from './scaleIngredients';
+import { scaleIngredients, formatIngredient, groupIngredients } from './scaleIngredients';
 
 export interface RecipeCardData {
   title: string;
@@ -60,9 +60,13 @@ export function generateRecipeCardHtml(data: RecipeCardData): string {
 
   // Build ingredients HTML as <ul>
   const ingredientsHtml = scaledIngredients.length > 0
-    ? `<ul>${scaledIngredients
-        .map(ing => `<li>${escapeHtml(formatIngredient(ing))}</li>`)
-        .join('')}</ul>`
+    ? groupIngredients(scaledIngredients)
+        .map(section =>
+          (section.group ? `<p class="ing-group"><strong>${escapeHtml(section.group)}</strong></p>` : '') +
+          `<ul>${section.items
+            .map(ing => `<li>${escapeHtml(formatIngredient(ing))}</li>`)
+            .join('')}</ul>`)
+        .join('')
     : '<p>No ingredients listed</p>';
 
   // Build steps HTML dynamically - only render steps that exist

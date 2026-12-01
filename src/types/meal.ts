@@ -10,6 +10,8 @@ export interface Ingredient {
   quantity: string;
   unit: string;
   name: string;
+  /** Optional recipe section, e.g. "For the sauce". */
+  group?: string;
 }
 
 export interface Recipe {

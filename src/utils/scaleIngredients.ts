@@ -170,6 +170,21 @@ export function scaleIngredients(
 }
 
 /**
+ * Split ingredients into consecutive sections by their optional group.
+ * Ungrouped recipes come back as a single section with no title.
+ */
+export function groupIngredients<T extends Ingredient>(ingredients: T[]): { group: string | null; items: T[] }[] {
+  const sections: { group: string | null; items: T[] }[] = [];
+  for (const ing of ingredients) {
+    const group = ing.group?.trim() || null;
+    const last = sections[sections.length - 1];
+    if (last && last.group === group) last.items.push(ing);
+    else sections.push({ group, items: [ing] });
+  }
+  return sections;
+}
+
+/**
  * Format an ingredient for display (quantity + unit + name)
  */
 export function formatIngredient(ingredient: Ingredient): string {

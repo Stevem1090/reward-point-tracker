@@ -39,7 +39,8 @@ export function IngredientEditor({ ingredients, onChange }: IngredientEditorProp
       </div>
       
       {ingredients.map((ingredient, index) => (
-        <div key={index} className="grid grid-cols-[60px_80px_1fr_32px] gap-1.5 items-center">
+        <div key={index} className="space-y-1">
+        <div className="grid grid-cols-[60px_80px_1fr_32px] gap-1.5 items-center">
           <Input
             value={ingredient.quantity}
             onChange={(e) => updateIngredient(index, 'quantity', e.target.value)}
@@ -76,6 +77,14 @@ export function IngredientEditor({ ingredients, onChange }: IngredientEditorProp
           >
             <X className="h-4 w-4" />
           </Button>
+        </div>
+          <Input
+            value={ingredient.group ?? ''}
+            onChange={(e) => updateIngredient(index, 'group', e.target.value)}
+            placeholder="Section (optional, e.g. For the sauce)"
+            aria-label="Section"
+            className="h-8 text-xs"
+          />
         </div>
       ))}
       

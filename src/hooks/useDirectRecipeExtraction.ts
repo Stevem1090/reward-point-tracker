@@ -25,11 +25,12 @@ interface ProcessCookbookParams {
 }
 
 // Map API response ingredients to Ingredient type (API uses 'item', our type uses 'name')
-function mapIngredients(ingredients: Array<{ item?: string; name?: string; quantity: string; unit: string }>): Ingredient[] {
+function mapIngredients(ingredients: Array<{ item?: string; name?: string; quantity: string; unit: string; group?: string }>): Ingredient[] {
   return ingredients.map(ing => ({
     name: ing.name || ing.item || '',
     quantity: ing.quantity || '',
-    unit: ing.unit || ''
+    unit: ing.unit || '',
+    ...(ing.group?.trim() ? { group: ing.group.trim() } : {}),
   }));
 }
 

@@ -27,7 +27,8 @@ INGREDIENT RULES (CRITICAL):
 - Extract ingredients EXACTLY as listed in the recipe
 - Do NOT add, remove, or substitute any ingredients
 - Convert measurements to UK metrics only (grams, ml, etc.)
-- Format: { "quantity": "200", "unit": "g", "name": "chicken breast" }
+- Format: { "quantity": "200", "unit": "g", "name": "chicken breast", "group": "For the chicken" }
+- GROUPS: If the recipe splits ingredients under sub-headings (e.g. "For the sauce", "For the noodles", "To serve"), put that heading in "group" for every ingredient under it, keeping the original order and wording. If the same ingredient appears under two headings, keep both entries in their own groups. If there are no sub-headings, omit "group".
 
 You MUST use the format_recipe function to return your response.`;
 
@@ -75,7 +76,7 @@ serve(async (req) => {
               type: "array",
               items: {
                 type: "object",
-                properties: { quantity: { type: "string" }, unit: { type: "string" }, name: { type: "string" } },
+                properties: { quantity: { type: "string" }, unit: { type: "string" }, name: { type: "string" }, group: { type: "string" } },
                 required: ["quantity", "unit", "name"],
               },
             },

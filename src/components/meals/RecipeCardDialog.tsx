@@ -31,7 +31,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { scaleIngredients } from '@/utils/scaleIngredients';
+import { scaleIngredients, groupIngredients } from '@/utils/scaleIngredients';
 import { generateRecipeCardHtml, RecipeCardData } from '@/utils/generateRecipeCardHtml';
 import { estimateCaloriesForRecipeCard } from '@/hooks/useCalorieEstimation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -324,16 +324,25 @@ export function RecipeCardDialog({
 
               <div>
                 <h3 className="font-semibold text-lg mb-3">Ingredients</h3>
-                <ul className="space-y-2">
-                  {scaledIngredients.map((ing: Ingredient, index: number) => (
-                    <li key={index} className="flex items-start gap-2 text-sm">
-                      <span className="text-muted-foreground shrink-0 w-20 text-right">
-                        {ing.quantity} {ing.unit}
-                      </span>
-                      <span>{ing.name}</span>
-                    </li>
+                <div className="space-y-4">
+                  {groupIngredients(scaledIngredients).map((section, sIndex) => (
+                    <div key={sIndex}>
+                      {section.group && (
+                        <h4 className="font-medium text-sm mb-2">{section.group}</h4>
+                      )}
+                      <ul className="space-y-2">
+                        {section.items.map((ing: Ingredient, index: number) => (
+                          <li key={index} className="flex items-start gap-2 text-sm">
+                            <span className="text-muted-foreground shrink-0 w-20 text-right">
+                              {ing.quantity} {ing.unit}
+                            </span>
+                            <span>{ing.name}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   ))}
-                </ul>
+                </div>
               </div>
 
               <div>
