@@ -1,5 +1,11 @@
 # Roadmap
 
+## Ingredient grouping
+- [x] Preserve optional ingredient sections through extraction, editing, scaling, cards and printing
+- [x] Apply the approved four sections to Crispy Honey Soy Chicken Noodles and verify all 24 ingredients remain
+- [x] Run grouping tests and deploy extraction functions
+- [ ] Verify signed-in recipe review and editing — unavailable because this external Supabase project cannot provide a preview sign-in session
+
 ## Direct Gemini
 - [x] Switch all seven AI edge functions to the saved Google key, preserving feature behaviour
 - [x] Pace Vinted analysis starts and preserve Google quota/error messages
