@@ -73,8 +73,8 @@ function HistoryWeekCard({ plan }: HistoryWeekCardProps) {
   const ratedCount = ratings?.filter(r => r.rating > 0).length || 0;
   const totalMeals = plan.meals?.filter(m => m.meal_name).length || 0;
 
-  const handleRate = (mealId: string, rating: number, notes?: string) => {
-    upsertRating.mutate({ mealId, rating, notes });
+  const handleRate = (mealId: string, rating: number) => {
+    upsertRating.mutate({ mealId, rating });
   };
 
   const isCurrentWeek = isThisWeek(plan.week_start_date);
@@ -139,8 +139,7 @@ function HistoryWeekCard({ plan }: HistoryWeekCardProps) {
                     key={meal.id}
                     meal={meal}
                     rating={ratingsMap.get(meal.id) || null}
-                    onRate={(rating, notes) => handleRate(meal.id, rating, notes)}
-                    isRating={upsertRating.isPending}
+                    onRate={(rating) => handleRate(meal.id, rating)}
                   />
                 ))
             ) : (

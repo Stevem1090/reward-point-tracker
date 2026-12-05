@@ -19,4 +19,4 @@
 - Ingredients carry an optional `group` in the existing JSON arrays; extraction preserves source headings and duplicate entries across sections, and `groupIngredients` renders consecutive sections for cards and printing. Why: preserve recipe structure without changing scaling, shopping totals or existing ungrouped recipes.
 
 - Partial meal generation reads all retained dinners (including pending) through the family-scoped client and validates generated names against recent/current/rejected meals before saving, retrying once on conflict. Why: avoid isolated-day duplicates without overwriting a good draft.
-- Meal reviews use numeric half-star steps end-to-end; shared rating helpers validate values and pending review timers cancel older saves. Why: preserve fractional feedback and prevent rapid taps saving stale ratings.
+- Meal reviews use numeric half-star steps end-to-end with Letterboxd tap/scrub helpers and optimistic React Query cache updates on auto-save. Why: preserve fractional feedback and lock in stars without flicker.

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { retainedDinnerNames } from '../src/utils/mealRegeneration';
 import { eligibleLibraryRating, suggestionProblems } from '../supabase/functions/generate-meal-plan/planning';
-import { isValidMealRating, ratingAtStar, stepMealRating } from '../src/utils/mealRating';
+import { isValidMealRating, scrubMealRating, stepMealRating, tapStarRating } from '../src/utils/mealRating';
 
 describe('partial dinner generation', () => {
   it('keeps pending and approved dinners except the days being replaced', () => {
@@ -42,10 +42,19 @@ describe('half-star reviews', () => {
   it('rejects out-of-range and non-half-star values', () => {
     for (const value of [0, 0.5, 3.25, 5.5, NaN]) expect(isValidMealRating(value)).toBe(false);
   });
-  it('selects 3.5 on the left of the fourth star and 4 on the right', () => {
-    expect(ratingAtStar(4, 0.25)).toBe(3.5);
-    expect(ratingAtStar(4, 0.75)).toBe(4);
-    expect(ratingAtStar(1, 0.25)).toBe(1);
+  it('taps once for full star, again for half star, and a third time to clear', () => {
+    expect(tapStarRating(null, 4)).toBe(4);
+    expect(tapStarRating(4, 4)).toBe(3.5);
+    expect(tapStarRating(3.5, 4)).toBe(0);
+    expect(tapStarRating(4, 3)).toBe(3);
+    expect(tapStarRating(1, 1)).toBe(0);
+  });
+  it('scrubs across the star track in half-star steps within 1–5', () => {
+    expect(scrubMealRating(0)).toBe(1);
+    expect(scrubMealRating(0.15)).toBe(1);
+    expect(scrubMealRating(0.65)).toBe(3.5);
+    expect(scrubMealRating(0.75)).toBe(4);
+    expect(scrubMealRating(1)).toBe(5);
   });
   it('adjusts keyboard ratings in half steps within 1–5', () => {
     expect(stepMealRating(4, -1)).toBe(3.5);
