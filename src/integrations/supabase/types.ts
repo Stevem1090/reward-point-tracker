@@ -1998,6 +1998,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      check_task_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       create_family_invite: { Args: { _email: string }; Returns: string }
       current_family_id: { Args: Record<PropertyKey, never>; Returns: string }
       debug_test_push_notification: {
