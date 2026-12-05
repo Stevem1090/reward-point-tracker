@@ -59,6 +59,12 @@ serve(async (req) => {
     if (images.length > 5) {
       throw new Error("A maximum of 5 photos is allowed");
     }
+    if (images.some((img) => typeof img !== "string" || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(img) && !/^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(img))) {
+      return new Response(
+        JSON.stringify({ error: "Cookbook photos must be uploaded as base64 image data" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
 
     const textPrompt = `Extract the recipe from ${images.length > 1 ? `these ${images.length} cookbook page photos (they are all the same recipe — merge information across them)` : 'this cookbook page photo'}.${cookbookTitle ? ` Cookbook: "${cookbookTitle}".` : ''}${recipeName ? ` Recipe name hint: "${recipeName}".` : ''}`;
 

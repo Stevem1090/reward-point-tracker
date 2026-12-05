@@ -27,9 +27,27 @@ Deno.serve(async (req) => {
     if (!secret || !supabaseUrl || !serviceRoleKey) return json({ error: 'Task actions are not configured' }, 500);
 
     const { taskId, token } = parsed.data;
-    if (!(await verifyTaskActionToken(taskId, token, secret))) return json({ error: 'This action has expired' }, 401);
+    const verified = await verifyTaskActionToken(taskId, token, secret);
+    if (!verified) return json({ error: 'This action has expired' }, 401);
 
     const admin = createClient(supabaseUrl, serviceRoleKey);
+    const { data: task, error: taskError } = await admin
+      .from('tasks')
+      .select('id, family_id, is_private, owner_id')
+      .eq('id', taskId)
+      .maybeSingle();
+    if (taskError) throw taskError;
+    if (!task) return json({ completed: false });
+
+    const { data: membership } = await admin
+      .from('family_members')
+      .select('user_id')
+      .eq('family_id', task.family_id)
+      .eq('user_id', verified.userId)
+      .maybeSingle();
+    if (!membership) return json({ error: 'Not allowed' }, 403);
+    if (task.is_private && task.owner_id !== verified.userId) return json({ error: 'Not allowed' }, 403);
+
     const completedAt = new Date().toISOString();
     const { data, error } = await admin
       .from('tasks')

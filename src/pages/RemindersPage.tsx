@@ -253,11 +253,7 @@ const RemindersPage = () => {
         return;
       }
 
-      await sendPushNotification(
-        targetUsers,
-        "Reminders Enabled",
-        "You'll now receive notifications for your reminders!"
-      );
+      await sendPushNotification(targetUsers);
 
       toast({
         title: "Reminders Enabled",

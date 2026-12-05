@@ -1,5 +1,6 @@
 import { geminiJson, geminiErrorResponse } from "../_shared/gemini.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { getCaller } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -84,6 +85,13 @@ serve(async (req) => {
   }
 
   try {
+    if (!(await getCaller(req))) {
+      return new Response(
+        JSON.stringify({ error: "Not signed in" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     const { meals }: { meals: MealIngredients[] } = await req.json();
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     

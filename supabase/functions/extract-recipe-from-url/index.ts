@@ -1,5 +1,7 @@
 import { geminiJson, geminiErrorResponse, GEMINI_LITE_MODEL } from "../_shared/gemini.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { getCaller } from "../_shared/auth.ts";
+import { safeFetch } from "../_shared/safeUrl.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,55 +30,68 @@ You MUST use the extract_recipe function to return your response. Do NOT include
 
 // Extract potential recipe images from HTML before stripping tags
 function extractRecipeImage(html: string, baseUrl: string): string | null {
-  const imgPatterns = [
+  const head = html.slice(0, 300_000);
+  const simplePatterns = [
     // Schema.org recipe image (JSON-LD)
-    /"image"\s*:\s*"([^"]+)"/i,
-    /"image"\s*:\s*\[\s*"([^"]+)"/i,
+    /"image"\s*:\s*"([^"]{1,1000})"/i,
+    /"image"\s*:\s*\[\s*"([^"]{1,1000})"/i,
     // Open Graph image (commonly used for recipe cards)
-    /<meta\s+property="og:image"\s+content="([^"]+)"/i,
-    /<meta\s+content="([^"]+)"\s+property="og:image"/i,
+    /<meta\s+property="og:image"\s+content="([^"]{1,1000})"/i,
+    /<meta\s+content="([^"]{1,1000})"\s+property="og:image"/i,
     // Twitter card image
-    /<meta\s+name="twitter:image"\s+content="([^"]+)"/i,
-    // Large images in article/main content with recipe-related classes
-    /<img[^>]+src="([^"]+)"[^>]+class="[^"]*(?:hero|featured|recipe|main|primary)[^"]*"/i,
-    /<img[^>]+class="[^"]*(?:hero|featured|recipe|main|primary)[^"]*"[^>]+src="([^"]+)"/i,
+    /<meta\s+name="twitter:image"\s+content="([^"]{1,1000})"/i,
   ];
 
-  for (const pattern of imgPatterns) {
-    const match = html.match(pattern);
-    if (match && match[1]) {
-      let imageUrl = match[1];
-      // Skip placeholder or data URLs
-      if (imageUrl.includes('placeholder') || imageUrl.startsWith('data:')) {
-        continue;
-      }
-      // Handle relative URLs
-      if (imageUrl.startsWith('/')) {
-        try {
-          const urlObj = new URL(baseUrl);
-          imageUrl = `${urlObj.origin}${imageUrl}`;
-        } catch {
-          continue;
-        }
-      }
-      // Ensure it's a valid URL
-      if (imageUrl.startsWith('http')) {
-        return imageUrl;
+  const resolveCandidate = (raw: string): string | null => {
+    if (!raw || raw.includes('placeholder') || raw.startsWith('data:')) return null;
+    let imageUrl = raw;
+    if (imageUrl.startsWith('/')) {
+      try {
+        const urlObj = new URL(baseUrl);
+        imageUrl = `${urlObj.origin}${imageUrl}`;
+      } catch {
+        return null;
       }
     }
+    return imageUrl.startsWith('http://') || imageUrl.startsWith('https://') ? imageUrl : null;
+  };
+
+  for (const pattern of simplePatterns) {
+    const match = head.match(pattern);
+    if (match?.[1]) {
+      const candidate = resolveCandidate(match[1]);
+      if (candidate) return candidate;
+    }
   }
-  
+
+  // Linear-time scan of <img> tags to avoid backtracking on crafted HTML
+  const imgTagRe = /<img\b[^>]{1,1000}>/gi;
+  let tagMatch: RegExpExecArray | null;
+  let inspected = 0;
+  while ((tagMatch = imgTagRe.exec(head)) !== null && inspected < 200) {
+    inspected++;
+    const tag = tagMatch[0];
+    const cls = tag.match(/\bclass="([^"]{0,300})"/i)?.[1] ?? "";
+    if (!/\b(?:hero|featured|recipe|main|primary)\b/i.test(cls)) continue;
+    const src = tag.match(/\bsrc="([^"]{1,1000})"/i)?.[1];
+    if (src) {
+      const candidate = resolveCandidate(src);
+      if (candidate) return candidate;
+    }
+  }
+
   return null;
 }
 
 // Validate the extracted image URL exists
 async function validateImageUrl(imageUrl: string): Promise<boolean> {
   try {
-    const response = await fetch(imageUrl, { 
+    const response = await safeFetch(imageUrl, { 
       method: 'HEAD',
       headers: {
         "User-Agent": "Mozilla/5.0 (compatible; RecipeBot/1.0)",
       },
+      timeoutMs: 5_000,
     });
     const contentType = response.headers.get('content-type');
     return response.ok && (contentType?.startsWith('image/') ?? false);
@@ -91,7 +106,20 @@ serve(async (req) => {
   }
 
   try {
+    if (!(await getCaller(req))) {
+      return new Response(
+        JSON.stringify({ error: "Not signed in" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     const { url, mealName } = await req.json();
+    if (typeof url !== "string" || !url.trim() || url.length > 2048) {
+      return new Response(
+        JSON.stringify({ error: "Provide a valid recipe URL" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     
     if (!GEMINI_API_KEY) {
@@ -103,15 +131,16 @@ serve(async (req) => {
     let extractedImageUrl: string | null = null;
     
     try {
-      const pageResponse = await fetch(url, {
+      const pageResponse = await safeFetch(url, {
         headers: {
           "User-Agent": "Mozilla/5.0 (compatible; RecipeBot/1.0)",
           "Accept": "text/html,application/xhtml+xml",
         },
+        timeoutMs: 10_000,
       });
       
       if (pageResponse.ok) {
-        htmlContent = await pageResponse.text();
+        htmlContent = (await pageResponse.text()).slice(0, 1_000_000);
         
         // Extract real image URL BEFORE cleaning HTML
         extractedImageUrl = extractRecipeImage(htmlContent, url);

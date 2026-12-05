@@ -31,23 +31,14 @@ export function geminiErrorResponse(error: unknown, cors: Record<string, string>
 
 export type GeminiPart = { text: string } | { image: string };
 
-function bytesToBase64(bytes: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-/** Accepts data: URLs, plain base64 (assumed JPEG) or http(s) URLs. */
+/** Accepts data:image/...;base64,... URLs or plain base64 (assumed JPEG). Remote URLs are rejected. */
 async function toNativePart(part: GeminiPart) {
   if ('text' in part) return { text: part.text };
   const src = part.image;
-  const m = src.match(/^data:([^;]+);base64,(.*)$/s);
+  const m = src.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/);
   if (m) return { inline_data: { mime_type: m[1], data: m[2] } };
-  if (/^https?:\/\//.test(src)) {
-    const r = await fetch(src);
-    if (!r.ok) throw new Error(`Could not load photo (${r.status})`);
-    const mime = (r.headers.get('content-type') || 'image/jpeg').split(';')[0];
-    return { inline_data: { mime_type: mime, data: bytesToBase64(new Uint8Array(await r.arrayBuffer())) } };
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(src)) {
+    throw new GeminiError('Images must be uploaded as base64 data, not URLs', 400);
   }
   return { inline_data: { mime_type: 'image/jpeg', data: src } };
 }

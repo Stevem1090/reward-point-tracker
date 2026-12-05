@@ -44,7 +44,7 @@ function topicFor(kind: NotifKind, itemId?: string): string | undefined {
 
 type Admin = ReturnType<typeof createClient>;
 
-type TaskAction = { taskId: string; token: string };
+type TaskAction = { taskId: string; secret: string };
 
 const ANDROID_CHANNEL: Record<NotifKind, string> = {
   taskReminder: "task_reminders",
@@ -79,18 +79,24 @@ async function pruneDead(admin: Admin, stale: string[]) {
 }
 
 async function sendToUsers(admin: Admin, userIds: string[], title: string, body: string, url = "/", taskAction?: TaskAction, kind: NotifKind = "test", itemId?: string, dueAt?: string | null) {
-  const { data: tokens, error } = await admin.from("push_tokens").select("id, token, platform").in("user_id", userIds);
+  const { data: tokens, error } = await admin.from("push_tokens").select("id, token, platform, user_id").in("user_id", userIds);
   if (error) throw error;
 
   const topic = topicFor(kind, itemId);
-  const actionData = taskAction ? {
-    taskId: taskAction.taskId,
-    actionToken: taskAction.token,
-    actionUrl: `${Deno.env.get("SUPABASE_URL")}/functions/v1/task-notification-action`,
-  } : {};
+  const tokenCache = new Map<string, string>();
+  const actionUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/task-notification-action`;
   let sent = 0;
   const stale: string[] = [];
   for (const t of tokens ?? []) {
+    let actionData: Record<string, string> = {};
+    if (taskAction) {
+      let actionToken = tokenCache.get(t.user_id);
+      if (!actionToken) {
+        actionToken = await createTaskActionToken(taskAction.taskId, t.user_id, taskAction.secret);
+        tokenCache.set(t.user_id, actionToken);
+      }
+      actionData = { taskId: taskAction.taskId, actionToken, actionUrl };
+    }
     // Android app: data-only, high priority, so the app's own service always builds the alert.
     const message = t.platform === "android" ? {
       token: t.token,
@@ -225,14 +231,13 @@ async function sendTaskReminders(admin: Admin) {
       recipients = familyCache.get(task.family_id)!;
     }
     if (recipients.length) {
-      const actionToken = await createTaskActionToken(task.id, actionSecret);
       await sendToUsers(
         admin,
         recipients,
         task.title,
         task.notes || "",
         `/tasks?task=${task.id}`,
-        { taskId: task.id, token: actionToken },
+        { taskId: task.id, secret: actionSecret },
         "taskReminder",
         task.id,
         task.due_at as string,
@@ -268,14 +273,13 @@ async function sendAssignmentNotice(admin: Admin, req: Request, taskId: string) 
 
   const { data: profile } = await admin.from("user_profiles").select("name").eq("id", assignerId).maybeSingle();
   const who = (profile?.name as string | null)?.trim() || "Someone";
-  const actionToken = await createTaskActionToken(task.id, actionSecret);
   return await sendToUsers(
     admin,
     [task.assigned_to as string],
     `${who} assigned you a task`,
     task.title as string,
     `/tasks?task=${task.id}`,
-    { taskId: task.id as string, token: actionToken },
+    { taskId: task.id as string, secret: actionSecret },
     "assignment",
     task.id as string,
   );
@@ -287,7 +291,10 @@ Deno.serve(async (req) => {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const payload = await req.json().catch(() => ({}));
 
-    if (payload?.kind === "tasks") return json(await sendTaskReminders(admin));
+    if (payload?.kind === "tasks") {
+      if (!(await isInternal(admin, req))) return json({ error: "Not allowed" }, 403);
+      return json(await sendTaskReminders(admin));
+    }
 
     if (payload?.kind === "task-sync") {
       const taskId = typeof payload.taskId === "string" ? payload.taskId : "";
@@ -312,6 +319,42 @@ Deno.serve(async (req) => {
       return json(await sendAssignmentNotice(admin, req, taskId));
     }
 
+    // Server-defined notification templates for signed-in users (no arbitrary title/body).
+    if (payload?.kind === "test") {
+      const caller = await getCaller(req);
+      if (!caller) return json({ error: "Not signed in" }, 401);
+      return json(await sendToUsers(admin, [caller.user.id], "Family Hub", "Notifications are working 🎉", "/tasks", undefined, "test"));
+    }
+
+    if (payload?.kind === "reminders-enabled") {
+      const caller = await getCaller(req);
+      if (!caller) return json({ error: "Not signed in" }, 401);
+      const rawIds = payload.userIds || payload.familyMemberIds || [caller.user.id];
+      const requested = Array.isArray(rawIds)
+        ? rawIds.filter((u: unknown): u is string => typeof u === "string" && /^[0-9a-f-]{36}$/i.test(u)).slice(0, 50)
+        : [];
+      const { data: me } = await admin.from("family_members").select("family_id").eq("user_id", caller.user.id).maybeSingle();
+      if (!me?.family_id) return json({ error: "Not allowed" }, 403);
+      const { data: members } = await admin.from("family_members").select("user_id").eq("family_id", me.family_id);
+      const allowed = new Set((members ?? []).map((m: { user_id: string }) => m.user_id));
+      const targets = requested.filter((u: string) => allowed.has(u));
+      if (targets.length === 0) return json({ error: "Not allowed" }, 403);
+      return json(await sendToUsers(
+        admin,
+        targets,
+        "Reminders Enabled",
+        "You'll now receive notifications for your reminders!",
+        "/reminders",
+        undefined,
+        "test",
+      ));
+    }
+
+    // Custom titles/bodies are restricted to scheduled server jobs authenticated with X-Internal-Key.
+    if (!(await isInternal(admin, req))) {
+      return json({ error: "Not allowed" }, 403);
+    }
+
     const userIds = payload.userIds || payload.familyMemberIds || (payload.userId ? [payload.userId] : undefined);
     const title = typeof payload.title === "string" ? payload.title.slice(0, 200) : "";
     const body = typeof payload.body === "string" ? payload.body.slice(0, 1000) : "";
@@ -319,21 +362,8 @@ Deno.serve(async (req) => {
     if (!Array.isArray(userIds) || userIds.length === 0 || !title) {
       return json({ error: "Provide userIds and title" }, 400);
     }
-    let targets = userIds.filter((u: unknown): u is string => typeof u === "string" && /^[0-9a-f-]{36}$/i.test(u)).slice(0, 50);
-
-    // Scheduled database jobs authenticate with the private internal key.
-    const internal = await isInternal(admin, req);
-    if (!internal) {
-      // Signed-in users can only notify people in their own family.
-      const caller = await getCaller(req);
-      if (!caller) return json({ error: "Not signed in" }, 401);
-      const { data: me } = await admin.from("family_members").select("family_id").eq("user_id", caller.user.id).maybeSingle();
-      if (!me?.family_id) return json({ error: "Not allowed" }, 403);
-      const { data: members } = await admin.from("family_members").select("user_id").eq("family_id", me.family_id);
-      const allowed = new Set((members ?? []).map((m: { user_id: string }) => m.user_id));
-      targets = targets.filter((u: string) => allowed.has(u));
-      if (targets.length === 0) return json({ error: "Not allowed" }, 403);
-    }
+    const targets = userIds.filter((u: unknown): u is string => typeof u === "string" && /^[0-9a-f-]{36}$/i.test(u)).slice(0, 50);
+    if (targets.length === 0) return json({ error: "Provide valid userIds" }, 400);
     const kind: NotifKind = payload?.kind === "freezer" ? "freezer" : "test";
     const itemId = typeof payload?.itemId === "string" ? payload.itemId : undefined;
     return json(await sendToUsers(admin, targets, title, body, url, undefined, kind, itemId));

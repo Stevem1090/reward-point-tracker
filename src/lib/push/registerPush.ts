@@ -165,7 +165,7 @@ export async function sendTestPush() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
   const { data, error } = await supabase.functions.invoke('send-push-notification', {
-    body: { userIds: [user.id], title: 'Family Hub', body: 'Notifications are working 🎉', url: '/tasks' },
+    body: { kind: 'test' },
   });
   if (error) throw error;
   return data as { sent: number; devices: number };

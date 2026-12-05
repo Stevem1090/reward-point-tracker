@@ -97,17 +97,16 @@ export function urlBase64ToUint8Array(base64String: string) {
   }
 }
 
-// Send a push notification to selected family members
-export async function sendPushNotification(familyMemberIds: string[], title: string, body: string) {
+// Send the server-defined "reminders enabled" confirmation push to selected family members
+export async function sendPushNotification(familyMemberIds: string[]) {
   try {
     console.log(`Sending push notification to ${familyMemberIds.length} recipients`);
     
     // Use supabase.functions.invoke instead of direct URL access
     const { data, error } = await supabase.functions.invoke('send-push-notification', {
       body: {
+        kind: 'reminders-enabled',
         familyMemberIds,
-        title,
-        body
       }
     });
 

@@ -140,9 +140,6 @@ async function requestAnalysis(images: { base64: string }[], input: AnalyseInput
   const { data, error } = await supabase.functions.invoke('vinted-analyse', {
     body: {
       images: images.map((i) => i.base64),
-      schema: analysisSchema(),
-      rules: ANALYSIS_RULES,
-      reference: aiReference,
       notes: (input.notes ?? '').slice(0, 1000),
       hints: (input.hints ?? '').slice(0, 300),
       descriptionOnly: input.descriptionOnly,
