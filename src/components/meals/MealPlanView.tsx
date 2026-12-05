@@ -329,6 +329,7 @@ export function MealPlanView({ weekStartDate, onOpenSetup }: MealPlanViewProps) 
       const mealsToSave = updatedPlan.meals
         .filter(m => m.status === 'approved')
         .map(m => ({
+          id: m.id,
           meal_name: m.meal_name,
           description: m.description,
           recipe_url: m.recipe_url,

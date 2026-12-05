@@ -156,7 +156,7 @@ export function AddRecipeDialog({ open, onOpenChange, defaultTab = 'website' }: 
     setDialogState('saving');
 
     try {
-      await createRecipe.mutateAsync({
+      const result = await createRecipe.mutateAsync({
         name: editedName,
         description: editedDescription || null,
         servings: editedServings,
@@ -169,7 +169,7 @@ export function AddRecipeDialog({ open, onOpenChange, defaultTab = 'website' }: 
         cookbook_title: activeTab === 'cookbook' ? cookbookTitle || null : null
       });
 
-      toast.success('Recipe saved to library!');
+      if (!result.wasDuplicate) toast.success('Recipe saved to library!');
       handleOpenChange(false);
     } catch (error) {
       console.error('Error saving recipe:', error);

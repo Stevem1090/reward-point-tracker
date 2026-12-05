@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { MealPlan, Meal, MealPlanWithMeals, DayOfWeek, MealStatus, MealPlanStatus, RecipeSourceType, Ingredient, DAYS_OF_WEEK, MealType } from '@/types/meal';
 import { toast } from '@/lib/toast';
 import { getWeekStartDate } from '@/utils/getWeekBounds';
+import { findRecipeDuplicate } from '@/utils/recipeDeduplication';
 
 async function getCurrentUserId(): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
@@ -314,6 +315,7 @@ export function useMealPlans() {
   });
 
   const saveAIRecipesToLibrary = async (meals: Array<{
+    id: string;
     meal_name: string;
     description: string | null;
     recipe_url: string | null;
@@ -327,24 +329,48 @@ export function useMealPlans() {
     };
   }>) => {
     const userId = await getCurrentUserId();
-    
+
     // Filter to AI-generated meals with recipe cards that aren't already from library
-    const aiMealsToSave = meals.filter(m => 
-      m.source_type === 'ai_generated' && 
-      m.recipe_card && 
+    const aiMealsToSave = meals.filter(m =>
+      m.source_type === 'ai_generated' &&
+      m.recipe_card &&
       !m.recipe_id
     );
 
+    if (aiMealsToSave.length === 0) return 0;
+
+    const { data: existingRecipes, error: lookupError } = await supabase
+      .from('recipes')
+      .select('id, name, recipe_url')
+      .order('created_at', { ascending: true });
+    if (lookupError) throw lookupError;
+
+    const knownRecipes = [...(existingRecipes || [])];
     let savedCount = 0;
     for (const meal of aiMealsToSave) {
+      const duplicate = findRecipeDuplicate(knownRecipes, {
+        name: meal.meal_name,
+        recipe_url: meal.recipe_url,
+      });
+
+      if (duplicate) {
+        const { error: linkError } = await supabase
+          .from('meals')
+          .update({ recipe_id: duplicate.id, source_type: 'user_library' })
+          .eq('id', meal.id);
+        if (linkError) throw linkError;
+        continue;
+      }
+
       // Cast ingredients to JSON-compatible format for Supabase
       const ingredientsJson = meal.recipe_card!.ingredients.map(ing => ({
         quantity: ing.quantity,
         unit: ing.unit,
         name: ing.name,
+        group: ing.group,
       }));
-      
-      const { error } = await supabase.from('recipes').insert([{
+
+      const { data: created, error } = await supabase.from('recipes').insert([{
         user_id: userId,
         name: meal.meal_name,
         description: meal.description,
@@ -354,15 +380,21 @@ export function useMealPlans() {
         steps: meal.recipe_card!.steps,
         servings: meal.recipe_card!.base_servings,
         estimated_cook_minutes: meal.estimated_cook_minutes,
-      }]);
-      
+      }]).select('id, name, recipe_url').single();
+
       if (error) {
         console.error('Failed to save recipe:', error);
       } else {
         savedCount++;
+        knownRecipes.push(created);
+        const { error: linkError } = await supabase
+          .from('meals')
+          .update({ recipe_id: created.id, source_type: 'user_library' })
+          .eq('id', meal.id);
+        if (linkError) throw linkError;
       }
     }
-    
+
     return savedCount;
   };
 

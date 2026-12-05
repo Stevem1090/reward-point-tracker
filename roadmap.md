@@ -1,5 +1,10 @@
 # Roadmap
 
+## Recipe deduplication
+- [x] Merge the unused duplicate paneer curry into the original
+- [x] Reuse existing recipes by normalised name or web link across automatic and manual saves
+- [x] Run focused duplicate-matching tests and verify only the original paneer curry remains
+
 ## Dynamic household meal planning
 - [x] Save family-wide summary and optional individual spice preferences
 - [x] Use saved household context for full and partial generation; remove age-based spice and fixed cooking assumptions

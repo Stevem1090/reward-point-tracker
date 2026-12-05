@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Recipe, Ingredient, RecipeSourceType } from '@/types/meal';
 import { toast } from '@/lib/toast';
 import { Json } from '@/integrations/supabase/types';
+import { findRecipeDuplicate } from '@/utils/recipeDeduplication';
 
 async function getCurrentUserId(): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
@@ -35,6 +36,15 @@ export function useRecipes() {
   const createRecipe = useMutation({
     mutationFn: async (recipe: Omit<Recipe, 'id' | 'user_id' | 'created_at' | 'updated_at'>) => {
       const userId = await getCurrentUserId();
+      const { data: existingRecipes, error: lookupError } = await supabase
+        .from('recipes')
+        .select('*')
+        .order('created_at', { ascending: true });
+      if (lookupError) throw lookupError;
+
+      const duplicate = findRecipeDuplicate(existingRecipes || [], recipe);
+      if (duplicate) return { ...duplicate, wasDuplicate: true };
+
       const { data, error } = await supabase
         .from('recipes')
         .insert([{
@@ -47,11 +57,11 @@ export function useRecipes() {
         .single();
 
       if (error) throw error;
-      return data;
+      return { ...data, wasDuplicate: false };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['recipes'] });
-      toast.success('Recipe saved!');
+      toast.success(result.wasDuplicate ? 'Already in your library — using the existing recipe' : 'Recipe saved!');
     },
     onError: () => toast.error('Failed to save recipe')
   });
@@ -128,25 +138,44 @@ export function useRecipes() {
       let targetRecipeId = recipeId;
 
       if (!targetRecipeId) {
-        const { data: created, error: createErr } = await supabase
+        const { data: existingRecipes, error: lookupError } = await supabase
           .from('recipes')
-          .insert([{
-            user_id: userId,
-            name: mealName,
-            description: description ?? null,
-            servings: servings ?? 4,
-            estimated_cook_minutes: estimatedCookMinutes ?? null,
-            recipe_url: recipeUrl ?? null,
-            image_url: imageUrl ?? null,
-            ingredients: (ingredients ?? []) as unknown as Json,
-            steps: (steps ?? []) as unknown as Json,
-            source_type: recipeUrl ? 'website' : 'ai_generated',
-            ...sw,
-          }])
-          .select('id')
-          .single();
-        if (createErr) throw createErr;
-        targetRecipeId = created.id;
+          .select('id, name, recipe_url');
+        if (lookupError) throw lookupError;
+
+        const duplicate = findRecipeDuplicate(existingRecipes || [], {
+          name: mealName,
+          recipe_url: recipeUrl ?? null,
+        });
+
+        if (duplicate) {
+          targetRecipeId = duplicate.id;
+          const { error: updateError } = await supabase
+            .from('recipes')
+            .update(sw)
+            .eq('id', targetRecipeId);
+          if (updateError) throw updateError;
+        } else {
+          const { data: created, error: createErr } = await supabase
+            .from('recipes')
+            .insert([{
+              user_id: userId,
+              name: mealName,
+              description: description ?? null,
+              servings: servings ?? 4,
+              estimated_cook_minutes: estimatedCookMinutes ?? null,
+              recipe_url: recipeUrl ?? null,
+              image_url: imageUrl ?? null,
+              ingredients: (ingredients ?? []) as unknown as Json,
+              steps: (steps ?? []) as unknown as Json,
+              source_type: recipeUrl ? 'website' : 'ai_generated',
+              ...sw,
+            }])
+            .select('id')
+            .single();
+          if (createErr) throw createErr;
+          targetRecipeId = created.id;
+        }
 
         const { error: linkErr } = await supabase
           .from('meals')
