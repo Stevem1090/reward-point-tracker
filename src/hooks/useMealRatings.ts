@@ -1,3 +1,4 @@
+import { isValidMealRating } from '@/utils/mealRating';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { MealRating } from '@/types/meal';
@@ -48,6 +49,7 @@ export function useMealRatings() {
 
   const upsertRating = useMutation({
     mutationFn: async ({ mealId, rating, notes }: { mealId: string; rating: number; notes?: string }) => {
+      if (rating !== 0 && !isValidMealRating(rating)) throw new Error('Choose 1–5 stars in half-star steps');
       const userId = await getCurrentUserId();
 
       // If rating is 0, delete the rating

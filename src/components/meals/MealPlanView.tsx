@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { retainedDinnerNames } from '@/utils/mealRegeneration';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMealPlans } from '@/hooks/useMealPlans';
 import { useAIMealGeneration } from '@/hooks/useAIMealGeneration';
@@ -162,10 +163,8 @@ export function MealPlanView({ weekStartDate, onOpenSetup }: MealPlanViewProps) 
       .filter(m => m.status === 'rejected')
       .map(m => m.day_of_week);
     
-    // Collect approved meal names to exclude from suggestions
-    const approvedMealNames = mealPlan.meals
-      .filter(m => m.status === 'approved')
-      .map(m => m.meal_name);
+    // Include pending dinners too, not just approved ones.
+    const retainedMealNames = retainedDinnerNames(mealPlan.meals, rejectedDays);
     
     // Collect ALL rejected meals with their reasons to prevent re-suggestion
     const rejectedMeals = mealPlan.meals
@@ -185,7 +184,7 @@ export function MealPlanView({ weekStartDate, onOpenSetup }: MealPlanViewProps) 
         mealPlanId: mealPlan.id,
         weekStartDate,
         daysToRegenerate: rejectedDays,
-        excludeMeals: approvedMealNames,
+        excludeMeals: retainedMealNames,
         rejectedMeals: rejectedMeals,
       });
     } catch (error) {

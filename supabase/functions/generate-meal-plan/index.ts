@@ -2,7 +2,7 @@ import { geminiJson, geminiErrorResponse } from "../_shared/gemini.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { getCaller } from "../_shared/auth.ts";
 import {
-  ALL_DAYS, DayPlan, HistoryMeal, bucketRecentMeals, servingsFor, buildHouseholdContext, isHardBlocked, normaliseMealName,
+  ALL_DAYS, DayPlan, HistoryMeal, bucketRecentMeals, servingsFor, buildHouseholdContext, normaliseMealName, eligibleLibraryRating, suggestionProblems,
 } from "./planning.ts";
 
 const corsHeaders = {
@@ -11,7 +11,7 @@ const corsHeaders = {
 };
 
 // Deliberately light: a few common-sense principles, the family's own day guidelines and
-// who's eating, plus a decaying recency rule. No quotas or counting rules.
+// who's eating, plus a decaying recency rule. No rigid quotas or counting rules.
 const SYSTEM_PROMPT = `You plan dinners for a household, choosing mainly from their own recipe library.
 
 HOW TO PLAN EACH DAY
@@ -21,9 +21,9 @@ HOW TO PLAN EACH DAY
 - Specific day guidelines and this week's extra notes refine the general summary, but never override allergies or a diner's food restrictions.
 
 USE THE LIBRARY
-- Strongly prefer recipes from library_recipes. When you use one, copy its name EXACTLY into meal_name.
-- Favour higher-rated recipes. Avoid anything rated poorly.
-- Only suggest a new (non-library) dish when nothing in the library fits that day well, using the household's own preferences rather than an assumed cuisine or ingredient baseline.
+- Choose mainly from library_recipes. When you use one, copy its name EXACTLY into meal_name.
+- Use ratings as one signal, not a ranking to always pick the same favourites. Rotate in unrated recipes and suitable recipes rated 3–3.9 stars; unrated means untried, not disliked. Take feedback notes into account.
+- Suggest fresh non-library ideas when they fit the family summary and day plans well, even when a library recipe could work. For a full week, aim for one or two fresh ideas alongside library meals, not a rigid quota. For partial regeneration, consider the retained week's balance before adding more new ideas. Explicit household preferences and weekly notes take priority.
 
 VARIETY (use judgement, not rules)
 - Keep the week naturally varied: avoid the same main protein or same style of dish night after night, and mix up carbs and cuisines.
@@ -79,7 +79,7 @@ async function fetchLibrary(supabase: Client) {
       const a = agg.get(r.id);
       return { ...r, avg: a ? a.total / a.count : null, notes: a?.notes ?? [] };
     })
-    .filter((r: any) => r.avg === null || r.avg >= 3);
+    .filter((r: any) => eligibleLibraryRating(r.avg));
 }
 
 async function fetchHousehold(supabase: Client) {
@@ -126,10 +126,25 @@ serve(async (req) => {
     }
 
     const { hardBlock, softAvoid } = bucketRecentMeals(history, weekStartDate);
-    const currentWeek: string[] = excludeMeals || [];
+    let currentWeek: string[] = Array.isArray(excludeMeals) ? excludeMeals.filter((m) => typeof m === 'string') : [];
+    // Read retained meals through the caller's family-scoped client, not client exclusions alone.
+    if (body.mealPlanId !== undefined) {
+      if (typeof body.mealPlanId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.mealPlanId)) {
+        return new Response(JSON.stringify({ error: 'Invalid meal plan' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      if (Array.isArray(daysToRegenerate) && daysToRegenerate.length) {
+        const { data: retained, error } = await supabase.from('meals')
+          .select('meal_name, day_of_week, status, meal_type').eq('meal_plan_id', body.mealPlanId);
+        if (error) throw error;
+        currentWeek = [...new Set([...currentWeek, ...(retained || [])
+          .filter((m: any) => !days.includes(m.day_of_week) && m.status !== 'skipped'
+            && (!m.meal_type || m.meal_type === 'dinner') && m.meal_name?.trim())
+          .map((m: any) => m.meal_name.trim())])];
+      }
+    }
     const rejected: { name: string; reason: string }[] = rejectedMeals || [];
 
-    const context = buildHouseholdContext(summary, days.flatMap((day) => {
+    const context = buildHouseholdContext(summary, ALL_DAYS.flatMap((day) => {
       const p = planByDay.get(day);
       return p ? [p] : [];
     }));
@@ -137,7 +152,7 @@ serve(async (req) => {
     const libraryLines = library.map((r: any) => {
       const rating = r.avg !== null ? ` ★${r.avg.toFixed(1)}` : "";
       const notes = r.notes.length ? ` – "${r.notes.join('"; "')}"` : "";
-      return `- "${r.name}" (${r.estimated_cook_minutes ?? "?"} mins)${rating}${notes}`;
+      return `- "${r.name}" (${r.estimated_cook_minutes ?? "?"} mins)${rating || " (unrated)"}${notes}${r.description ? ` — ${r.description}` : ""}`;
     }).join("\n");
 
     const userPrompt = `Plan dinners for these days:
@@ -158,9 +173,9 @@ Return exactly one dinner for each of: ${days.join(", ")}.`;
 
     console.log("generate-meal-plan", { days, library: library.length, hard: hardBlock.length, soft: softAvoid.length, household: household.length });
 
-    const ai = (await geminiJson<{ meals: AiMeal[] }>({
+    const generate = async (correction = "") => (await geminiJson<{ meals: AiMeal[] }>({
       system: SYSTEM_PROMPT,
-      user: userPrompt,
+      user: userPrompt + correction,
       temperature: 0.8,
       schema: {
         type: "object",
@@ -185,6 +200,19 @@ Return exactly one dinner for each of: ${days.join(", ")}.`;
       },
     })).meals || [];
 
+    let ai = await generate();
+    const blocked = [...hardBlock, ...currentWeek, ...rejected.map(m => m.name)];
+    let problems = suggestionProblems(ai, days, blocked);
+    if (problems.length) {
+      console.warn('Retrying invalid meal suggestions:', problems);
+      ai = await generate(`\nYour previous suggestions had these errors: ${problems.join('; ')}. Replace these suggestions and return the complete requested set without duplicates or blocked meals.`);
+      problems = suggestionProblems(ai, days, blocked);
+    }
+    if (problems.length) {
+      return new Response(JSON.stringify({ error: 'The suggestions repeated an existing or recent meal. Your plan is unchanged; please try again.' }),
+        { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
     const libByName = new Map(library.map((r: any) => [normaliseMealName(r.name), r]));
     const meals = days.map((day) => {
       const m = ai.find((x) => x.day_of_week === day);
@@ -193,7 +221,6 @@ Return exactly one dinner for each of: ${days.join(", ")}.`;
         return { day_of_week: day, meal_name: "Meal suggestion unavailable", description: "Please regenerate or add manually",
           suggested_url: "", url_confidence: "low", estimated_cook_minutes: 30, servings, is_spicy: false, recipe_id: null, source_type: "ai_generated" };
       }
-      if (isHardBlocked(m.meal_name, hardBlock)) console.warn(`AI repeated last week's meal: ${m.meal_name}`);
       const lib: any = libByName.get(normaliseMealName(m.meal_name));
       return {
         day_of_week: day,

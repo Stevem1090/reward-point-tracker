@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Clock, ChevronDown, ChevronUp, Star, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -31,6 +31,8 @@ export function HistoryMealItem({ meal, rating, onRate, isRating }: HistoryMealI
   const [showNotes, setShowNotes] = useState(false);
   const [notes, setNotes] = useState(rating?.notes || '');
   const [pendingRating, setPendingRating] = useState<number | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
   const { data: recipeStats } = useRecipeStats(meal.recipe_id ?? null);
   const { recipes } = useRecipes();
   const today = new Date();
@@ -49,7 +51,9 @@ export function HistoryMealItem({ meal, rating, onRate, isRating }: HistoryMealI
   };
 
   const handleRatingChange = (newRating: number) => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
     if (newRating === 0) {
+      setPendingRating(null);
       // Clear rating - just save with 0
       onRate(0);
       return;
@@ -61,7 +65,7 @@ export function HistoryMealItem({ meal, rating, onRate, isRating }: HistoryMealI
       setShowNotes(true);
     }
     // Auto-save after short delay if no notes interaction
-    setTimeout(() => {
+    saveTimer.current = setTimeout(() => {
       if (!showNotes) {
         onRate(newRating, notes || undefined);
         setPendingRating(null);
@@ -70,6 +74,7 @@ export function HistoryMealItem({ meal, rating, onRate, isRating }: HistoryMealI
   };
 
   const handleSaveNotes = () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
     const ratingToSave = pendingRating ?? rating?.rating ?? 0;
     if (ratingToSave > 0) {
       onRate(ratingToSave, notes || undefined);
@@ -116,7 +121,7 @@ export function HistoryMealItem({ meal, rating, onRate, isRating }: HistoryMealI
 
         {/* Rating row: aligned right */}
         {meal.meal_name ? (
-          <div className="flex justify-end items-center gap-2">
+          <div className="flex flex-wrap justify-end items-center gap-2">
             {hasSw && (
               <Button
                 size="sm"

@@ -105,3 +105,29 @@ export function describeDiner(d: Diner): string {
   if (prefs.length) bits.push("— " + prefs.join("; "));
   return bits.join(" ");
 }
+
+/** Unrated and 3–3.9-star recipes remain eligible; avoid only averages below 3. */
+export function eligibleLibraryRating(avg: number | null): boolean {
+  return avg === null || avg >= 3;
+}
+
+/** Reject exact/normalised duplicates before replacing any stored meals. */
+export function suggestionProblems(
+  meals: { day_of_week: string; meal_name: string }[],
+  days: string[], blockedNames: string[],
+): string[] {
+  const seen = new Set(blockedNames.map(normaliseMealName));
+  const problems: string[] = [];
+  for (const day of days) {
+    const matches = meals.filter(m => m.day_of_week === day);
+    const meal = matches[0];
+    if (matches.length !== 1 || !meal?.meal_name?.trim()) {
+      problems.push(`${day}: missing or multiple suggestions`);
+      continue;
+    }
+    const name = normaliseMealName(meal.meal_name);
+    if (seen.has(name)) problems.push(`${day}: duplicate or blocked meal "${meal.meal_name}"`);
+    seen.add(name);
+  }
+  return problems;
+}

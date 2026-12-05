@@ -1,3 +1,4 @@
+import { retainedDinnerNames } from '@/utils/mealRegeneration';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { DayOfWeek, MealSourceType } from '@/types/meal';
@@ -46,6 +47,13 @@ export function useAIMealGeneration() {
         ]);
         if (plan?.day_plan) dayPlans = toDayPlanInputs(plan.day_plan as StoredDayPlan[], (members || []) as HouseholdMember[]);
       }
+      // Read the saved week so all partial-generation callers preserve pending dinners.
+      if (daysToRegenerate?.length) {
+        const { data: currentMeals, error } = await supabase.from('meals')
+          .select('meal_name, day_of_week, status, meal_type').eq('meal_plan_id', mealPlanId);
+        if (error) throw error;
+        excludeMeals = [...new Set([...(excludeMeals || []), ...retainedDinnerNames(currentMeals || [], daysToRegenerate)])];
+      }
       // Get auth token for edge function
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Not authenticated');
@@ -59,7 +67,7 @@ export function useAIMealGeneration() {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${session.access_token}`,
           },
-          body: JSON.stringify({ preferences, excludeMeals, rejectedMeals, daysToRegenerate, weekStartDate, dayPlans }),
+          body: JSON.stringify({ mealPlanId, preferences, excludeMeals, rejectedMeals, daysToRegenerate, weekStartDate, dayPlans }),
         }
       );
 

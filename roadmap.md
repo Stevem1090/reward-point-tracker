@@ -1,5 +1,12 @@
 # Roadmap
 
+## Meal suggestions and half-star reviews
+- [x] Preserve all existing dinners as context during partial regeneration and reject duplicates
+- [x] Encourage fitting fresh ideas and unrated recipe rotation while keeping recency and variety
+- [x] Support half-star reviews in storage and mobile controls
+- [x] Run 28 focused tests, deploy the generator and check half-star selection at 320, 411 and 1280px
+- [ ] Verify signed-in generation and rating save — external Supabase cannot provide a preview session
+
 ## Recipe deduplication
 - [x] Merge the unused duplicate paneer curry into the original
 - [x] Reuse existing recipes by normalised name or web link across automatic and manual saves
