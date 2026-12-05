@@ -718,6 +718,7 @@ export type Database = {
           name: string
           relationship: string | null
           sort_order: number
+          spice_preference: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -733,6 +734,7 @@ export type Database = {
           name: string
           relationship?: string | null
           sort_order?: number
+          spice_preference?: string | null
           updated_at?: string
         }
         Update: {
@@ -747,6 +749,7 @@ export type Database = {
           name?: string
           relationship?: string | null
           sort_order?: number
+          spice_preference?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -857,6 +860,36 @@ export type Database = {
             foreignKeyName: "meal_day_guidelines_family_id_fkey"
             columns: ["family_id"]
             isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meal_household_settings: {
+        Row: {
+          created_at: string
+          family_id: string
+          summary: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          family_id?: string
+          summary?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          family_id?: string
+          summary?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meal_household_settings_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: true
             referencedRelation: "families"
             referencedColumns: ["id"]
           },

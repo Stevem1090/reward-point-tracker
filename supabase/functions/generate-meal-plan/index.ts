@@ -2,7 +2,7 @@ import { geminiJson, geminiErrorResponse } from "../_shared/gemini.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { getCaller } from "../_shared/auth.ts";
 import {
-  ALL_DAYS, DayPlan, HistoryMeal, bucketRecentMeals, servingsFor, describeDiner, isHardBlocked, normaliseMealName,
+  ALL_DAYS, DayPlan, HistoryMeal, bucketRecentMeals, servingsFor, buildHouseholdContext, isHardBlocked, normaliseMealName,
 } from "./planning.ts";
 
 const corsHeaders = {
@@ -12,21 +12,22 @@ const corsHeaders = {
 
 // Deliberately light: a few common-sense principles, the family's own day guidelines and
 // who's eating, plus a decaying recency rule. No quotas or counting rules.
-const SYSTEM_PROMPT = `You plan dinners for a UK family, choosing mainly from their own recipe library.
+const SYSTEM_PROMPT = `You plan dinners for a household, choosing mainly from their own recipe library.
 
 HOW TO PLAN EACH DAY
-- Each day lists who is eating and the family's own guideline for that day. Follow the guideline (e.g. "both working – quick or slow cooker").
-- Fit the meal to the people eating: when young children are eating keep it mild and familiar; adult-only nights can be bolder or spicier.
-- Respect every diner's dislikes and never include anything they are allergic to. Lean towards what they love.
+- family_context contains the saved family summary, who is eating and each day's own guideline. Use these for cooking time, equipment, routine, cuisines and familiarity; do not invent household rules when they are unspecified.
+- Fit spice and food choices to the diners' explicit spice_preference, loves, dislikes and cooking_notes and the family summary. Never infer spice tolerance or adventurousness from age, relationship or an adult-only night.
+- Never include anything a diner is allergic to. Respect every diner's dislikes and spice limits, even if the family summary is more adventurous. Lean towards what they love.
+- Specific day guidelines and this week's extra notes refine the general summary, but never override allergies or a diner's food restrictions.
 
 USE THE LIBRARY
 - Strongly prefer recipes from library_recipes. When you use one, copy its name EXACTLY into meal_name.
 - Favour higher-rated recipes. Avoid anything rated poorly.
-- Only suggest a new (non-library) dish when nothing in the library fits that day well; keep it recognisable with supermarket ingredients.
+- Only suggest a new (non-library) dish when nothing in the library fits that day well, using the household's own preferences rather than an assumed cuisine or ingredient baseline.
 
 VARIETY (use judgement, not rules)
 - Keep the week naturally varied: avoid the same main protein or same style of dish night after night, and mix up carbs and cuisines.
-- These are soft goals. A great fit for the day matters more than perfect variety.
+- These are soft goals. The household's own habits and a great fit for the day matter more than perfect variety; consecutive proteins or styles are fine if the family prefers them.
 
 RECENT MEALS
 - last_week_meals: do NOT repeat these or close variants.
@@ -86,6 +87,12 @@ async function fetchHousehold(supabase: Client) {
   return data || [];
 }
 
+async function fetchSummary(supabase: Client): Promise<string> {
+  const { data, error } = await supabase.from('meal_household_settings').select('summary').maybeSingle();
+  if (error) throw error;
+  return data?.summary ?? '';
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
@@ -100,8 +107,8 @@ serve(async (req) => {
     const inputPlans: DayPlan[] = Array.isArray(body.dayPlans) ? body.dayPlans.slice(0, 7) : [];
 
     const supabase = caller.client as Client;
-    const [history, library, household] = await Promise.all([
-      fetchHistory(supabase, weekStartDate), fetchLibrary(supabase), fetchHousehold(supabase),
+    const [history, library, household, summary] = await Promise.all([
+      fetchHistory(supabase, weekStartDate), fetchLibrary(supabase), fetchHousehold(supabase), fetchSummary(supabase),
     ]);
 
     // Without a "who's in" step, assume everyone in the household eats every day.
@@ -122,11 +129,10 @@ serve(async (req) => {
     const currentWeek: string[] = excludeMeals || [];
     const rejected: { name: string; reason: string }[] = rejectedMeals || [];
 
-    const dayLines = days.map((day) => {
-      const p = planByDay.get(day)!;
-      const diners = p.diners?.length ? p.diners.map((d) => "    - " + describeDiner(d)).join("\n") : "    - (not specified, assume the whole family)";
-      return `${day} — ${servingsFor(p)} eating. Guideline: ${p.guideline?.trim() || "none"}\n${diners}`;
-    }).join("\n\n");
+    const context = buildHouseholdContext(summary, days.flatMap((day) => {
+      const p = planByDay.get(day);
+      return p ? [p] : [];
+    }));
 
     const libraryLines = library.map((r: any) => {
       const rating = r.avg !== null ? ` ★${r.avg.toFixed(1)}` : "";
@@ -136,7 +142,8 @@ serve(async (req) => {
 
     const userPrompt = `Plan dinners for these days:
 
-${dayLines}
+family_context:
+${JSON.stringify(context, null, 2)}
 
 library_recipes:
 ${libraryLines || "(empty)"}

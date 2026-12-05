@@ -4,13 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { DayGuideline, HouseholdMember, useDayGuidelines, useHouseholdMembers, useHouseholdMutations } from '@/hooks/useHousehold';
+import { DayGuideline, HouseholdMember, useDayGuidelines, useHouseholdMembers, useHouseholdMutations, useHouseholdSummary } from '@/hooks/useHousehold';
 
 type Draft = Partial<HouseholdMember> & { name: string };
-const EMPTY: Draft = { name: '', age: null, relationship: '', loves: '', dislikes: '', allergies: '', cooking_notes: '' };
+const EMPTY: Draft = { name: '', age: null, relationship: '', loves: '', dislikes: '', allergies: '', cooking_notes: '', spice_preference: null };
 
 function MemberForm({ initial, onDone }: { initial: Draft; onDone: () => void }) {
   const [d, setD] = useState<Draft>(initial);
@@ -39,6 +40,18 @@ function MemberForm({ initial, onDone }: { initial: Draft; onDone: () => void })
         <Textarea id="hm-dislikes" rows={2} value={d.dislikes ?? ''} onChange={(e) => set('dislikes', e.target.value)} /></div>
       <div className="space-y-1"><Label htmlFor="hm-allergies">Allergies</Label>
         <Input id="hm-allergies" value={d.allergies ?? ''} onChange={(e) => set('allergies', e.target.value)} /></div>
+      <div className="space-y-1"><Label htmlFor="hm-spice">Spice preference</Label>
+        <Select value={d.spice_preference ?? 'unspecified'} onValueChange={(v) => set('spice_preference', v === 'unspecified' ? null : v)}>
+          <SelectTrigger id="hm-spice" className="min-h-11"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="unspecified">Not specified</SelectItem>
+            <SelectItem value="none">No spice</SelectItem>
+            <SelectItem value="mild">Mild</SelectItem>
+            <SelectItem value="medium">Medium</SelectItem>
+            <SelectItem value="hot">Hot</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
       <div className="space-y-1"><Label htmlFor="hm-notes">Likes to cook / other notes</Label>
         <Textarea id="hm-notes" rows={2} value={d.cooking_notes ?? ''} onChange={(e) => set('cooking_notes', e.target.value)} /></div>
       <div className="flex justify-end gap-2">
@@ -106,6 +119,34 @@ function DayGuidelinesEditor({ members }: { members: HouseholdMember[] }) {
   );
 }
 
+function FamilySummaryEditor() {
+  const { data, isLoading, isError, save } = useHouseholdSummary();
+  const [summary, setSummary] = useState('');
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => { if (!dirty && data !== undefined) setSummary(data?.summary ?? ''); }, [data, dirty]);
+  const submit = async () => {
+    try { await save.mutateAsync(summary.trim()); setDirty(false); toast.success('Family summary saved'); }
+    catch { toast.error('Could not save family summary'); }
+  };
+  return (
+    <section className="space-y-3">
+      <Label htmlFor="family-summary" className="text-lg font-semibold">Family summary & household habits</Label>
+      {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : isError ? (
+        <p role="alert" className="text-sm text-destructive">Could not load your family summary. Close settings and try again.</p>
+      ) : <>
+        <Textarea id="family-summary" rows={6} maxLength={6000} value={summary}
+          placeholder="e.g. Tash and Steve work Monday to Wednesday, so we prefer quick dinners or the slow cooker. We have an air fryer. We love Mexican food and don't mind chicken two nights running."
+          onChange={(e) => { setSummary(e.target.value); setDirty(true); }} />
+        <div className="flex justify-end">
+          <Button onClick={submit} disabled={!dirty || save.isPending} className="gap-2">
+            {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}Save summary
+          </Button>
+        </div>
+      </>}
+    </section>
+  );
+}
+
 export function HouseholdSettings() {
   const { data: members = [], isLoading } = useHouseholdMembers();
   const { deleteMember } = useHouseholdMutations();
@@ -113,10 +154,11 @@ export function HouseholdSettings() {
 
   return (
     <div className="space-y-4 min-w-0">
+      <FamilySummaryEditor />
       <Card>
         <CardHeader>
           <CardTitle>Family</CardTitle>
-          <CardDescription>The planner uses ages, likes and dislikes to fit each dinner to who's eating.</CardDescription>
+          <CardDescription>Food preferences</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {isLoading && <Loader2 className="h-5 w-5 animate-spin" />}
@@ -129,6 +171,7 @@ export function HouseholdSettings() {
                 {m.loves && <div className="break-words text-muted-foreground">Loves: {m.loves}</div>}
                 {m.dislikes && <div className="break-words text-muted-foreground">Doesn't like: {m.dislikes}</div>}
                 {m.allergies && <div className="break-words text-destructive">Allergies: {m.allergies}</div>}
+                {m.spice_preference && <div className="text-muted-foreground">Spice: {m.spice_preference === 'none' ? 'No spice' : m.spice_preference}</div>}
               </div>
               <div className="flex shrink-0">
                 <Button size="icon" variant="ghost" className="h-11 w-11" aria-label={`Edit ${m.name}`} onClick={() => setEditing(m)}><Pencil className="h-4 w-4" /></Button>

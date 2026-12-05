@@ -1,5 +1,12 @@
 # Roadmap
 
+## Dynamic household meal planning
+- [x] Save family-wide summary and optional individual spice preferences
+- [x] Use saved household context for full and partial generation; remove age-based spice and fixed cooking assumptions
+- [x] Move Family settings from the tabs to the right-aligned title settings icon
+- [x] Run focused tests and deploy the generator; isolated settings layout checked at 320, 411 and 1280px
+- [ ] Verify signed-in summary save and generation — no preview sign-in is available for this external Supabase project
+
 ## Ingredient grouping
 - [x] Preserve optional ingredient sections through extraction, editing, scaling, cards and printing
 - [x] Apply the approved four sections to Crispy Honey Soy Chicken Noodles and verify all 24 ingredients remain

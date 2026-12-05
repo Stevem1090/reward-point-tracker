@@ -11,6 +11,7 @@ export interface HouseholdMember {
   dislikes: string | null;
   allergies: string | null;
   cooking_notes: string | null;
+  spice_preference?: 'none' | 'mild' | 'medium' | 'hot' | null;
   sort_order: number;
 }
 
@@ -38,6 +39,30 @@ export interface StoredDayPlan {
 }
 
 const db = supabase as any;
+
+export function useHouseholdSummary() {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: ['mealHouseholdSummary'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('meal_household_settings').select('family_id, summary').maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const save = useMutation({
+    mutationFn: async (summary: string) => {
+      // Resolve the family on each save; never carry an old family's key across sessions.
+      const { data: familyId, error: familyError } = await supabase.rpc('current_family_id');
+      if (familyError) throw familyError;
+      if (!familyId) throw new Error('Family not found');
+      const { error } = await supabase.from('meal_household_settings').upsert({ family_id: familyId, summary }, { onConflict: 'family_id' });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['mealHouseholdSummary'] }),
+  });
+  return { ...query, save };
+}
 
 export function useHouseholdMembers() {
   return useQuery({

@@ -10,6 +10,7 @@ export interface Diner {
   dislikes?: string | null;
   allergies?: string | null;
   cooking_notes?: string | null;
+  spice_preference?: 'none' | 'mild' | 'medium' | 'hot' | null;
 }
 
 export interface DayPlan {
@@ -24,6 +25,28 @@ export interface HistoryMeal {
 }
 
 export const DEFAULT_SERVINGS = 4;
+
+/** Only explicit household preferences: no spice/time defaults inferred from ages or weekdays. */
+export function buildHouseholdContext(summary: string, plans: DayPlan[]) {
+  return {
+    family_summary: summary,
+    days: plans.map((p) => ({
+      day: p.day,
+      guideline: p.guideline ?? '',
+      servings: servingsFor(p),
+      diners: p.diners.map((d) => ({
+        name: d.name,
+        age: d.age ?? null,
+        relationship: d.relationship ?? null,
+        loves: d.loves ?? null,
+        dislikes: d.dislikes ?? null,
+        allergies: d.allergies ?? null,
+        cooking_notes: d.cooking_notes ?? null,
+        spice_preference: d.spice_preference ?? null,
+      })),
+    })),
+  };
+}
 
 /** Whole weeks between a past plan's Monday and the target Monday (1 = last week). */
 export function weeksBefore(pastWeekStart: string, targetWeekStart: string): number {
@@ -77,6 +100,7 @@ export function describeDiner(d: Diner): string {
     d.dislikes ? `dislikes: ${d.dislikes}` : null,
     d.allergies ? `ALLERGIES: ${d.allergies}` : null,
     d.cooking_notes ? `notes: ${d.cooking_notes}` : null,
+    d.spice_preference ? `spice preference: ${d.spice_preference}` : null,
   ].filter(Boolean);
   if (prefs.length) bits.push("— " + prefs.join("; "));
   return bits.join(" ");
