@@ -9,7 +9,7 @@ import { hasNewCoreEventDetails, matchesSender, validSenderFilters } from '../_s
 
 const BodySchema = z.object({ integration_id: z.string().uuid().optional() }).strict();
 const EMAIL_BATCH = 1;
-const PROVIDER_PAGE = 5;
+const PROVIDER_PAGE = 3;
 const SCHEDULED_INTEGRATION_BATCH = 3;
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -352,12 +352,14 @@ Deno.serve(async (req) => {
     let manual = false;
     if (parsed.data.integration_id) {
       manual = true;
-      const caller = await getCaller(req);
-      if (!caller) return json({ error: 'Not signed in' }, 401);
+      const caller = internal ? null : await getCaller(req);
+      if (!internal && !caller) return json({ error: 'Not signed in' }, 401);
       const { data: integration, error } = await admin.from('family_integrations').select('*').eq('id', parsed.data.integration_id).maybeSingle();
       if (error || !integration) return json({ error: 'Integration not found' }, 404);
-      const { data: membership } = await admin.from('family_members').select('role').eq('family_id', integration.family_id).eq('user_id', caller.user.id).maybeSingle();
-      if (!membership || membership.role !== 'master') return json({ error: 'Only family masters can scan connected accounts' }, 403);
+      if (!internal) {
+        const { data: membership } = await admin.from('family_members').select('role').eq('family_id', integration.family_id).eq('user_id', caller!.user.id).maybeSingle();
+        if (!membership || membership.role !== 'master') return json({ error: 'Only family masters can scan connected accounts' }, 403);
+      }
       if (integration.paused_reason) {
         await admin.from('family_integrations').update({ paused_reason: null, last_error: null, rate_limit_count: 0 }).eq('id', integration.id);
         integration.paused_reason = null;

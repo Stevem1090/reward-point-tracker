@@ -39,12 +39,12 @@ export default function SchoolEventsWidget() {
       <Sheet>
         <SheetTrigger asChild>
           <button type="button" className="group flex h-[154px] min-w-0 flex-col overflow-hidden rounded-lg border bg-card p-4 text-left text-card-foreground shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5">
-            <span className="flex items-center justify-between gap-2"><span className="flex items-center gap-2 font-bold"><CalendarDays className="h-5 w-5 text-kid-blue" />School today</span><ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" /></span>
-            <span className="mt-2 flex flex-wrap gap-1"><Badge variant="secondary">{today.length} event{today.length === 1 ? '' : 's'}</Badge>{todayActions.length > 0 && <Badge variant="outline">{todayActions.length} action{todayActions.length === 1 ? '' : 's'}</Badge>}</span>
-            <span className="mt-2 min-h-0 flex-1 overflow-hidden text-sm text-muted-foreground">
+            <span className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-soft-blue"><CalendarDays className="h-5 w-5 text-kid-blue" /></span>
+            <span className="flex items-center justify-between gap-1"><span className="whitespace-nowrap text-sm font-bold">School today</span><ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" /></span>
+            <span className="mt-1 whitespace-nowrap text-xs text-muted-foreground">{today.length} event{today.length === 1 ? '' : 's'} · {todayActions.length} action{todayActions.length === 1 ? '' : 's'}</span>
+            <span className="mt-1 min-h-0 flex-1 overflow-hidden text-sm text-muted-foreground">
               {failed ? 'Could not load events. Open to retry.' : loading ? 'Loading…' : !today.length ? 'No school events today.' : today.slice(0, 2).map((event) => <span key={event.id} className="block truncate">{event.title}</span>)}
             </span>
-            <span className="mt-1 text-xs font-medium text-kid-blue">Open through {new Date(`${window.endDate}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
           </button>
         </SheetTrigger>
         <SheetContent side="bottom" className={`flex h-[90dvh] flex-col overflow-hidden ${modalClass}`}>
