@@ -2,11 +2,13 @@
 
 ## Connected email and school events
 - [x] Link Outlook and Gmail accounts and save the initial `@schoolcomms.com` sender filter
-- [ ] Add family-scoped integration, captured event/action, digest, and notification settings
-- [ ] Build hourly authenticated scanning, AI extraction, deduplication, and source links
-- [ ] Build the collapsible dashboard tile, event details, family deletion, and task conversion
-- [ ] Build the 18:00 Europe/London digest view and independent push notification
-- [ ] Add focused tests, deploy functions, schedule jobs, and verify the authenticated flow
+- [x] Add family-scoped integration, captured event/action, digest, and notification settings
+- [x] Build hourly authenticated scanning, AI extraction, deduplication, and source links
+- [x] Build the collapsible dashboard tile, event details, family deletion, and task conversion
+- [x] Build the 18:00 Europe/London digest view and independent push notification
+- [x] Add focused tests, deploy functions, schedule jobs, and check mobile layouts at 320/411px
+- [ ] Verify signed-in settings, deletion, task conversion and the 6pm notification — no preview session is available and the scheduled digest has not run
+- [ ] Complete and inspect the first live Outlook extraction
 
 ## Meal suggestions and half-star reviews
 - [x] Preserve all existing dinners as context during partial regeneration and reject duplicates
