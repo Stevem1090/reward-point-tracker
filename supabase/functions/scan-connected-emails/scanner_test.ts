@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert';
-import { hasNewCoreEventDetails, isSameCapturedEvent, londonBoundary, londonDate, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
+import { hasNewCoreEventDetails, isSameCapturedEvent, londonBoundary, londonDate, matchesSender, moreInformativeDescription, validSenderFilters } from '../_shared/schoolEventRules.ts';
 import { outlookNextPage, outlookSearchRequest } from './outlook.ts';
 
 Deno.test('monitors the requested schoolcomms domain case-insensitively', () => {
@@ -90,6 +90,18 @@ Deno.test('matching titles on different dates or at different explicit times sta
     { title: 'Year 3 Castle DT Morning', event_date: '2026-12-16', start_at: '2026-12-16T09:00:00Z' },
     { title: 'Year 3 Castle DT Morning', event_date: '2026-12-16', start_at: '2026-12-16T13:00:00Z' },
   ), false);
+});
+
+Deno.test('a shorter duplicate reminder cannot replace the richer event description', () => {
+  const detailed = 'Year 3 children will be making castles in groups of 3 using recycled materials. Parents and carers are invited to assist during the morning from 9am until 12pm.';
+  assertEquals(moreInformativeDescription(detailed, 'Year 3 Castle Design & Technology morning.'), detailed);
+});
+
+Deno.test('a later description with more detail replaces a shorter original', () => {
+  assertEquals(moreInformativeDescription(
+    'Bring a packed lunch.',
+    'Bring a packed lunch and a water bottle.',
+  ), 'Bring a packed lunch and a water bottle.');
 });
 
 Deno.test('daily digest boundaries honour London winter and summer time', () => {

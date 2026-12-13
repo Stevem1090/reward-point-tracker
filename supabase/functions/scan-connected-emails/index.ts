@@ -5,7 +5,7 @@ import { GeminiError, geminiJson } from '../_shared/gemini.ts';
 import {
   ConnectedProvider, ProviderError, decodeBase64Url, hasInternalKey, htmlToText, json, providerRequest,
 } from '../_shared/connectedAccounts.ts';
-import { hasNewCoreEventDetails, isSameCapturedEvent, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
+import { hasNewCoreEventDetails, isSameCapturedEvent, matchesSender, moreInformativeDescription, validSenderFilters } from '../_shared/schoolEventRules.ts';
 import { outlookNextPage, outlookSearchRequest, type OutlookRequest } from './outlook.ts';
 
 const BodySchema = z.object({ integration_id: z.string().uuid().optional() }).strict();
@@ -73,11 +73,11 @@ async function saveCapturedEvent(
     .select('*').eq('family_id', integration.family_id).eq('event_date', event.event_date).order('created_at');
   if (findError) throw findError;
   const sameDayEvents = sameDayRows ?? [];
-  const exact = sameDayEvents.find((candidate: any) => candidate.fingerprint === print);
-  if (exact?.deleted_at) return 'deleted';
   const identity = { title: event.title, event_date: event.event_date, start_at: startAt };
-  const existing = exact ?? sameDayEvents.find((candidate: any) => !candidate.deleted_at && isSameCapturedEvent(candidate, identity));
-  if (!existing && sameDayEvents.some((candidate: any) => candidate.deleted_at && isSameCapturedEvent(candidate, identity))) return 'deleted';
+  const existing = sameDayEvents.find((candidate: any) => !candidate.deleted_at && candidate.fingerprint === print)
+    ?? sameDayEvents.find((candidate: any) => !candidate.deleted_at && isSameCapturedEvent(candidate, identity));
+  if (!existing && sameDayEvents.some((candidate: any) => candidate.deleted_at
+    && (candidate.fingerprint === print || isSameCapturedEvent(candidate, identity)))) return 'deleted';
 
   let eventId = existing?.id as string | undefined;
   if (!existing) {
@@ -102,7 +102,7 @@ async function saveCapturedEvent(
   }, 0));
   if (existing && (coreChanged || newActions.length)) {
     const { error } = await admin.from('family_captured_events').update({
-      description: event.description ?? existing.description,
+      description: moreInformativeDescription(existing.description, event.description),
       category: event.category ?? existing.category,
       start_at: startAt ?? existing.start_at,
       end_at: event.end_at ?? existing.end_at,

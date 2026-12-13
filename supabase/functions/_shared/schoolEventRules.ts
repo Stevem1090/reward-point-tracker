@@ -61,6 +61,19 @@ export function isSameCapturedEvent(first: EventIdentityFields, second: EventIde
   return shared.length === all.size || shared.length / all.size >= 0.7;
 }
 
+/** Do not replace a useful description with a shorter reminder's paraphrase. */
+export function moreInformativeDescription(existing: string | null, incoming: string | null): string | null {
+  const current = existing?.trim() ?? '';
+  const next = incoming?.trim() ?? '';
+  if (!current) return next || null;
+  if (!next) return current;
+  const currentNormal = current.toLowerCase().replace(/\s+/g, ' ');
+  const nextNormal = next.toLowerCase().replace(/\s+/g, ' ');
+  if (currentNormal.includes(nextNormal)) return current;
+  if (nextNormal.includes(currentNormal)) return next;
+  return next.length > current.length ? next : current;
+}
+
 export type EventChangeFields = {
   description: string | null;
   category: string | null;
