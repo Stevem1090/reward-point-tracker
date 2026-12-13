@@ -427,6 +427,51 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_email_digests: {
+        Row: {
+          action_items: NonNullable<Json>
+          created_at: string
+          digest_date: string
+          family_id: string
+          id: string
+          notified_at: string | null
+          source_count: number
+          summary_text: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action_items?: NonNullable<Json>
+          created_at?: string
+          digest_date: string
+          family_id: string
+          id?: string
+          notified_at?: string | null
+          source_count?: number
+          summary_text: string
+          updated_at?: string
+        }
+        Update: {
+          action_items?: NonNullable<Json>
+          created_at?: string
+          digest_date?: string
+          family_id?: string
+          id?: string
+          notified_at?: string | null
+          source_count?: number
+          summary_text?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_email_digests_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
           created_at: string
@@ -499,6 +544,259 @@ export type Database = {
           owner_id?: string
         }
         Relationships: []
+      }
+      family_captured_events: {
+        Row: {
+          category: string | null
+          created_at: string
+          deleted_at: string | null
+          description: string | null
+          end_at: string | null
+          end_date: string | null
+          event_date: string
+          family_id: string
+          fingerprint: string
+          id: string
+          integration_id: string | null
+          source: string
+          source_external_id: string | null
+          source_web_link: string | null
+          start_at: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          description?: string | null
+          end_at?: string | null
+          end_date?: string | null
+          event_date: string
+          family_id: string
+          fingerprint: string
+          id?: string
+          integration_id?: string | null
+          source: string
+          source_external_id?: string | null
+          source_web_link?: string | null
+          start_at?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          description?: string | null
+          end_at?: string | null
+          end_date?: string | null
+          event_date?: string
+          family_id?: string
+          fingerprint?: string
+          id?: string
+          integration_id?: string | null
+          source?: string
+          source_external_id?: string | null
+          source_web_link?: string | null
+          start_at?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "family_captured_events_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "family_captured_events_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: false
+            referencedRelation: "family_integrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      family_email_messages: {
+        Row: {
+          created_at: string
+          family_id: string
+          id: string
+          integration_id: string
+          provider_message_id: string
+          received_at: string
+          relevant: boolean
+          sender: string
+          subject: string
+          summary: string
+          web_link: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          family_id: string
+          id?: string
+          integration_id: string
+          provider_message_id: string
+          received_at: string
+          relevant?: boolean
+          sender: string
+          subject: string
+          summary?: string
+          web_link?: string | null
+        }
+        Update: {
+          created_at?: string
+          family_id?: string
+          id?: string
+          integration_id?: string
+          provider_message_id?: string
+          received_at?: string
+          relevant?: boolean
+          sender?: string
+          subject?: string
+          summary?: string
+          web_link?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "family_email_messages_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "family_email_messages_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: false
+            referencedRelation: "family_integrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      family_event_actions: {
+        Row: {
+          created_at: string
+          description: string
+          due_date: string | null
+          event_id: string
+          family_id: string
+          id: string
+          task_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          due_date?: string | null
+          event_id: string
+          family_id: string
+          id?: string
+          task_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          due_date?: string | null
+          event_id?: string
+          family_id?: string
+          id?: string
+          task_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "family_event_actions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "family_captured_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "family_event_actions_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "family_event_actions_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      family_integrations: {
+        Row: {
+          ai_context_notes: string
+          created_at: string
+          enabled: boolean
+          family_id: string
+          id: string
+          last_error: string | null
+          last_scanned_at: string | null
+          lease_expires_at: string | null
+          monitored_senders: string[]
+          paused_reason: string | null
+          provider: string
+          rate_limit_count: number
+          scan_calendar: boolean
+          scan_emails: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_context_notes?: string
+          created_at?: string
+          enabled?: boolean
+          family_id?: string
+          id?: string
+          last_error?: string | null
+          last_scanned_at?: string | null
+          lease_expires_at?: string | null
+          monitored_senders?: string[]
+          paused_reason?: string | null
+          provider: string
+          rate_limit_count?: number
+          scan_calendar?: boolean
+          scan_emails?: boolean
+          updated_at?: string
+        }
+        Update: {
+          ai_context_notes?: string
+          created_at?: string
+          enabled?: boolean
+          family_id?: string
+          id?: string
+          last_error?: string | null
+          last_scanned_at?: string | null
+          lease_expires_at?: string | null
+          monitored_senders?: string[]
+          paused_reason?: string | null
+          provider?: string
+          rate_limit_count?: number
+          scan_calendar?: boolean
+          scan_emails?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "family_integrations_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       family_invites: {
         Row: {
@@ -1914,6 +2212,7 @@ export type Database = {
           id: string
           name: string | null
           push_notifications: boolean | null
+          school_digest_notifications: boolean
         }
         ComputedFields: never
         Insert: {
@@ -1923,6 +2222,7 @@ export type Database = {
           id: string
           name?: string | null
           push_notifications?: boolean | null
+          school_digest_notifications?: boolean
         }
         Update: {
           color?: string | null
@@ -1931,6 +2231,7 @@ export type Database = {
           id?: string
           name?: string | null
           push_notifications?: boolean | null
+          school_digest_notifications?: boolean
         }
         Relationships: []
       }
@@ -2002,12 +2303,17 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      convert_event_action_to_task: {
+        Args: { _action: string }
+        Returns: string
+      }
       create_family_invite: { Args: { _email: string }; Returns: string }
       current_family_id: { Args: Record<PropertyKey, never>; Returns: string }
       debug_test_push_notification: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      delete_captured_event: { Args: { _event: string }; Returns: undefined }
       ensure_family: { Args: Record<PropertyKey, never>; Returns: string }
       get_invite_info: {
         Args: { _token: string }
@@ -2025,6 +2331,14 @@ export type Database = {
       leave_family: { Args: Record<PropertyKey, never>; Returns: undefined }
       remove_family_member: { Args: { _user: string }; Returns: undefined }
       roll_recurring_tasks: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      run_connected_email_scan: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      run_daily_school_digest: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }

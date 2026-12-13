@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { appSections } from '@/config/appSections';
 import { cn } from '@/lib/utils';
+import SchoolEventsWidget from '@/components/school/SchoolEventsWidget';
 
 const DashboardPage = () => (
   <div className="container mx-auto max-w-6xl px-4 pb-10 pt-3 sm:px-6 sm:pt-6">
@@ -11,6 +12,7 @@ const DashboardPage = () => (
     </header>
 
     <nav aria-label="Family Hub sections" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+      <SchoolEventsWidget />
       {appSections.map((section) => {
         const Icon = section.icon;
         return (

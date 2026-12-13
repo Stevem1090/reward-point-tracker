@@ -33,3 +33,9 @@ verify_jwt = true
 
 [functions.vinted-analyse]
 verify_jwt = true
+
+[functions.scan-connected-emails]
+verify_jwt = false
+
+[functions.send-daily-school-digest]
+verify_jwt = false

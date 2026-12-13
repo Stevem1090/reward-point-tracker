@@ -11,6 +11,7 @@ import {
 } from '@/lib/push/registerPush';
 import { isNativeApp } from '@/lib/native/platform';
 import AndroidHealthCard from '@/components/AndroidHealthCard';
+import SchoolDigestNotificationSetting from '@/components/school/SchoolDigestNotificationSetting';
 
 export const InstallAppCard: React.FC = () => {
   if (isStandalone() || isNativeApp()) return null;
@@ -121,6 +122,7 @@ const NotificationSettings: React.FC<{ user?: unknown }> = () => {
               Send test notification
             </Button>
           )}
+          <SchoolDigestNotificationSetting />
         </CardContent>
       </Card>
       <AndroidHealthCard />

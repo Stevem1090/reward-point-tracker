@@ -33,6 +33,7 @@ public final class Notifier {
         nm.createNotificationChannel(channel("task_reminders", "Task reminders", NotificationManager.IMPORTANCE_HIGH));
         nm.createNotificationChannel(channel("assigned_tasks", "Assigned tasks", NotificationManager.IMPORTANCE_HIGH));
         nm.createNotificationChannel(channel("freezer_alerts", "Freezer alerts", NotificationManager.IMPORTANCE_HIGH));
+        nm.createNotificationChannel(channel("school_digest", "School email summaries", NotificationManager.IMPORTANCE_HIGH));
         nm.createNotificationChannel(channel("test", "Test notifications", NotificationManager.IMPORTANCE_DEFAULT));
     }
 

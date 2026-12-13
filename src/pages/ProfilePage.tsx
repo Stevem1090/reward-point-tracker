@@ -12,6 +12,7 @@ import { UserProfile } from '@/types/user';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import NotificationSettings from '@/components/NotificationSettings';
 import FamilySettings from '@/components/FamilySettings';
+import ConnectedAccountsSettings from '@/components/school/ConnectedAccountsSettings';
 import { useQueryClient } from '@tanstack/react-query';
 import { memberColor, initialOf } from '@/hooks/useFamilyMembers';
 
@@ -266,6 +267,7 @@ const ProfilePage = () => {
           </CardFooter>
         </Card>
         
+        {user && <ConnectedAccountsSettings />}
         {user && <FamilySettings />}
         {user && <NotificationSettings user={user} />}
       </div>

@@ -25,6 +25,7 @@ const TTL_SECONDS = {
   taskReminder: 14400, // 4 hours
   assignment: 86400,   // 24 hours
   freezer: 86400,      // 24 hours
+  schoolDigest: 86400, // 24 hours
   test: 300,           // 5 minutes
 } as const;
 type NotifKind = keyof typeof TTL_SECONDS;
@@ -33,7 +34,7 @@ type NotifKind = keyof typeof TTL_SECONDS;
 // item UUID's 16 raw bytes (22 chars, no padding) = 26 chars, within the 32-char limit.
 function topicFor(kind: NotifKind, itemId?: string): string | undefined {
   if (kind === "test" || !itemId) return undefined; // test pushes: unique each time, no topic/tag
-  const prefix = { taskReminder: "rem_", assignment: "asg_", freezer: "frz_" }[kind];
+  const prefix = { taskReminder: "rem_", assignment: "asg_", freezer: "frz_", schoolDigest: "sch_" }[kind];
   const hex = itemId.replace(/-/g, "");
   if (!/^[0-9a-fA-F]{32}$/.test(hex)) return undefined;
   const bytes = new Uint8Array(16);
@@ -50,6 +51,7 @@ const ANDROID_CHANNEL: Record<NotifKind, string> = {
   taskReminder: "task_reminders",
   assignment: "assigned_tasks",
   freezer: "freezer_alerts",
+  schoolDigest: "school_digest",
   test: "test",
 };
 
@@ -364,7 +366,7 @@ Deno.serve(async (req) => {
     }
     const targets = userIds.filter((u: unknown): u is string => typeof u === "string" && /^[0-9a-f-]{36}$/i.test(u)).slice(0, 50);
     if (targets.length === 0) return json({ error: "Provide valid userIds" }, 400);
-    const kind: NotifKind = payload?.kind === "freezer" ? "freezer" : "test";
+    const kind: NotifKind = payload?.kind === "freezer" ? "freezer" : payload?.kind === "school-digest" ? "schoolDigest" : "test";
     const itemId = typeof payload?.itemId === "string" ? payload.itemId : undefined;
     return json(await sendToUsers(admin, targets, title, body, url, undefined, kind, itemId));
   } catch (e) {

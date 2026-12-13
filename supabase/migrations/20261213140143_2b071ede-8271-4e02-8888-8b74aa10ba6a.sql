@@ -1,0 +1,1 @@
+ALTER TABLE public.daily_email_digests ADD COLUMN notified_at timestamp with time zone;

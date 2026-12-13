@@ -21,6 +21,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
 import JoinPage from "./pages/JoinPage";
+import SchoolDigestPage from "./pages/SchoolDigestPage";
 import FamilyGate from "./components/FamilyGate";
 import NativeAppBridge from "./components/NativeAppBridge";
 import { useEffect } from "react";
@@ -72,6 +73,7 @@ const App = () => {
                     <Route path="/chores" element={<ChoresPage />} />
                     <Route path="/slimming-world" element={<SlimmingWorldPage />} />
                     <Route path="/profile" element={<ProfilePage />} />
+                    <Route path="/school-digest" element={<SchoolDigestPage />} />
                     <Route path="/vinted" element={<VintedLister />} />
                   </Route>
 
