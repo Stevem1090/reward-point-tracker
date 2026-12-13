@@ -1,5 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert';
 import { hasNewCoreEventDetails, londonBoundary, londonDate, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
+import { outlookNextPage, outlookSearchRequest } from './outlook.ts';
 
 Deno.test('monitors the requested schoolcomms domain case-insensitively', () => {
   assertEquals(matchesSender('Year3@SchoolComms.com', ['@schoolcomms.com']), true);
@@ -9,6 +10,40 @@ Deno.test('monitors the requested schoolcomms domain case-insensitively', () => 
 Deno.test('supports exact sender addresses and rejects malformed filters', () => {
   assertEquals(matchesSender('office@school.example', ['office@school.example']), true);
   assertEquals(validSenderFilters(['not an email', '@schoolcomms.com']), ['@schoolcomms.com']);
+});
+
+Deno.test('Outlook searches only monitored senders without scanning the general inbox', () => {
+  const request = outlookSearchRequest(['@schoolcomms.com', 'office@school.example']);
+  assertEquals(request.path, '/me/messages');
+  assertEquals(request.query, {
+    '$search': '"from:schoolcomms.com OR from:office@school.example"',
+    '$top': 50,
+    '$select': 'id,subject,from,receivedDateTime,webLink',
+  });
+  assertEquals('$filter' in request.query, false);
+  assertEquals('$orderby' in request.query, false);
+});
+
+Deno.test('Outlook pagination stays on the read-only Graph messages endpoint', () => {
+  const request = outlookNextPage('https://graph.microsoft.com/v1.0/me/messages?%24search=%22from%3Aschoolcomms.com%22&%24skip=50');
+  assertEquals(request, {
+    path: '/me/messages',
+    query: { '$search': '"from:schoolcomms.com"', '$skip': '50' },
+  });
+  let rejected = false;
+  try {
+    outlookNextPage('https://example.com/v1.0/me/messages');
+  } catch {
+    rejected = true;
+  }
+  assertEquals(rejected, true);
+  rejected = false;
+  try {
+    outlookNextPage('https://graph.microsoft.com/v1.0/me/sendMail');
+  } catch {
+    rejected = true;
+  }
+  assertEquals(rejected, true);
 });
 
 const existing = { description: 'Bring a packed lunch.', category: 'Year 3', start_at: null, end_at: null, end_date: null };

@@ -6,6 +6,7 @@ import {
   ConnectedProvider, ProviderError, decodeBase64Url, hasInternalKey, htmlToText, json, providerRequest,
 } from '../_shared/connectedAccounts.ts';
 import { hasNewCoreEventDetails, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
+import { outlookNextPage, outlookSearchRequest, type OutlookRequest } from './outlook.ts';
 
 const BodySchema = z.object({ integration_id: z.string().uuid().optional() }).strict();
 const EMAIL_BATCH = 1;
@@ -178,25 +179,46 @@ async function alreadyProcessed(admin: any, integration: Integration, ids: strin
   return new Set((data ?? []).map((row: { provider_message_id: string }) => row.provider_message_id));
 }
 
-async function outlookMessages(admin: any, integration: Integration): Promise<{ messages: EmailMessage[]; hasMore: boolean; cursor: number | null }> {
+async function outlookMessages(admin: any, integration: Integration): Promise<{ messages: EmailMessage[]; hasMore: boolean; cursor: number | null; preserveCursor?: boolean }> {
   const since = integration.last_scanned_at ?? new Date(Date.now() - 7 * 86400000).toISOString();
-  const data = await providerRequest<{ value?: any[] }>('outlook', '/me/messages', {
-    '$top': PROVIDER_PAGE, '$orderby': 'receivedDateTime asc',
-    '$filter': `receivedDateTime ge ${since}`,
-    '$select': 'id,subject,from,receivedDateTime,body,webLink',
-  });
-  const raw = data.value ?? [];
-  const matching = raw.filter((m) => matchesSender(m.from?.emailAddress?.address ?? '', validSenderFilters(integration.monitored_senders)));
-  const processed = await alreadyProcessed(admin, integration, matching.map((m) => m.id));
-  const fresh = matching.filter((m) => !processed.has(m.id));
-  const messages = fresh.slice(0, EMAIL_BATCH).map((m) => ({
-    id: m.id, subject: clean(m.subject, 500), sender: m.from.emailAddress.address,
-    receivedAt: m.receivedDateTime, webLink: clean(m.webLink, 2000),
-    body: htmlToText(m.body?.content ?? ''),
-  }));
-  const hasMore = raw.length >= PROVIDER_PAGE || fresh.length > EMAIL_BATCH;
-  const last = messages.at(-1)?.receivedAt ?? raw.at(-1)?.receivedDateTime;
-  return { messages, hasMore, cursor: hasMore && last ? Date.parse(last) : null };
+  const sinceMs = Date.parse(since);
+  const filters = validSenderFilters(integration.monitored_senders);
+  const matching = new Map<string, any>();
+  let request: OutlookRequest | null = outlookSearchRequest(filters);
+
+  // Message search is newest-first. Read only metadata until every recent matching message is known.
+  for (let page = 0; request && page < 20; page++) {
+    const data = await providerRequest<{ value?: any[]; '@odata.nextLink'?: string }>('outlook', request.path, request.query);
+    const raw = data.value ?? [];
+    let recent = false;
+    for (const message of raw) {
+      const receivedMs = Date.parse(message.receivedDateTime ?? '');
+      if (!Number.isFinite(receivedMs) || receivedMs < sinceMs) continue;
+      recent = true;
+      if (matchesSender(message.from?.emailAddress?.address ?? '', filters)) matching.set(message.id, message);
+    }
+    request = raw.length && recent && data['@odata.nextLink'] ? outlookNextPage(data['@odata.nextLink']) : null;
+  }
+  if (request) throw new ProviderError('Outlook returned too many matching messages to scan safely. Narrow the sender filters and retry.', 409);
+
+  const candidates = [...matching.values()];
+  const processed = await alreadyProcessed(admin, integration, candidates.map((message) => message.id));
+  const fresh = candidates.filter((message) => !processed.has(message.id))
+    .sort((a, b) => Date.parse(a.receivedDateTime) - Date.parse(b.receivedDateTime));
+  const messages: EmailMessage[] = [];
+  for (const metadata of fresh.slice(0, EMAIL_BATCH)) {
+    const message = await providerRequest<any>('outlook', `/me/messages/${encodeURIComponent(metadata.id)}`, {
+      '$select': 'id,subject,from,receivedDateTime,body,webLink',
+    });
+    messages.push({
+      id: message.id, subject: clean(message.subject, 500), sender: message.from?.emailAddress?.address ?? '',
+      receivedAt: message.receivedDateTime, webLink: clean(message.webLink, 2000),
+      body: htmlToText(message.body?.content ?? ''),
+    });
+  }
+  const hasMore = fresh.length > EMAIL_BATCH;
+  console.log(`Outlook sender search found ${candidates.length} recent matching email(s); ${fresh.length} not yet processed`);
+  return { messages, hasMore, cursor: null, preserveCursor: hasMore };
 }
 
 function gmailHeaders(payload: any, name: string): string {
@@ -329,7 +351,9 @@ async function runIntegration(admin: any, integration: Integration): Promise<any
         events += await saveEmail(admin, integration, message);
         emails++;
       }
-      if (batch.cursor) nextCursor = new Date(batch.cursor - 1).toISOString();
+      if ('preserveCursor' in batch && batch.preserveCursor) {
+        nextCursor = integration.last_scanned_at ?? new Date(Date.now() - 7 * 86400000).toISOString();
+      } else if (batch.cursor) nextCursor = new Date(batch.cursor - 1).toISOString();
     }
     if (integration.scan_calendar) events += await scanCalendar(admin, integration);
     const { error } = await admin.from('family_integrations').update({
