@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
       grouped.set(message.family_id, rows);
     }
     const results = [];
-    for (const [familyId, familyMessages] of Array.from(grouped.entries()).slice(0, 10)) {
+    for (const [familyId, familyMessages] of Array.from(grouped.entries()).slice(0, 2)) {
       try {
         if (await aiPaused(admin, familyId)) {
           results.push({ family_id: familyId, skipped: 'AI paused' });

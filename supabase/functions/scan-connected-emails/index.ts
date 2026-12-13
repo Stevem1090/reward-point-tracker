@@ -8,9 +8,9 @@ import {
 import { hasNewCoreEventDetails, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
 
 const BodySchema = z.object({ integration_id: z.string().uuid().optional() }).strict();
-const EMAIL_BATCH = 3;
-const PROVIDER_PAGE = 10;
-const SCHEDULED_INTEGRATION_BATCH = 5;
+const EMAIL_BATCH = 1;
+const PROVIDER_PAGE = 5;
+const SCHEDULED_INTEGRATION_BATCH = 3;
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -233,6 +233,12 @@ async function gmailMessages(integration: Integration): Promise<{ messages: Emai
   return { messages, hasMore, cursor: hasMore && last ? Number(last) : null };
 }
 
+function previousDate(value: string): string {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 function calendarEvent(source: string, item: any, google: boolean): { event: IncomingEvent; id: string; link: string } | null {
   const title = clean(google ? item.summary : item.subject, 200);
   const start = google ? item.start : item.start;
@@ -246,7 +252,7 @@ function calendarEvent(source: string, item: any, google: boolean): { event: Inc
     id: item.id, link: clean(google ? item.htmlLink : item.webLink, 2000),
     event: {
       title, event_date: eventDate, start_at: startAt, end_at: end?.dateTime ?? null,
-      end_date: validDate(end?.date) ? end.date : null,
+      end_date: validDate(end?.date) ? previousDate(end.date) : null,
       description: clean(google ? item.description : item.bodyPreview, 5000) || null,
       category: 'Calendar', actions: [],
     },
@@ -283,7 +289,7 @@ async function scanCalendar(admin: any, integration: Integration): Promise<numbe
 function pauseFor(error: unknown, integration: Integration): { paused_reason: string | null; rate_limit_count: number } {
   const status = error instanceof ProviderError || error instanceof GeminiError ? error.status : 0;
   if (status === 401) return { paused_reason: 'Account authorisation failed. Reconnect the account, then use Scan now to retry.', rate_limit_count: 0 };
-  if (status === 402 || status === 403) return { paused_reason: `Scanning paused after an access or billing refusal (${status}). Resolve it, then use Scan now to retry.`, rate_limit_count: 0 };
+  if (status === 402 || status === 403) return { paused_reason: `${error instanceof GeminiError ? 'AI scanning' : 'Account scanning'} paused after an access or billing refusal (${status}). Resolve it, then use Scan now to retry.`, rate_limit_count: 0 };
   if (status === 429) {
     const count = integration.rate_limit_count + 1;
     return { paused_reason: count >= 2 ? 'Scanning paused after repeated rate limits. Use Scan now later to retry.' : null, rate_limit_count: count };
@@ -356,7 +362,7 @@ Deno.serve(async (req) => {
       if (!internal) return json({ error: 'Not allowed' }, 403);
       const { data, error } = await admin.from('family_integrations').select('*')
         .eq('enabled', true).is('paused_reason', null).or('scan_emails.eq.true,scan_calendar.eq.true')
-        .order('created_at').limit(SCHEDULED_INTEGRATION_BATCH);
+        .order('last_scanned_at', { ascending: true, nullsFirst: true }).order('created_at').limit(SCHEDULED_INTEGRATION_BATCH);
       if (error) throw error;
       integrations = (data ?? []) as Integration[];
     }

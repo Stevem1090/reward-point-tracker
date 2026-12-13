@@ -4,6 +4,7 @@
 - Task reminder input and display use `Europe/London` explicitly. Why: keep selected times stable across device timezone differences and GMT/BST changes.
 
 - Multi-family: shared tables carry `family_id` (default `current_family_id()`) with RLS "same family"; membership in `family_members`, invites via RPCs + `send-family-invite`; `FamilyGate` runs `ensure_family` on load. Why: separate households in one app, master controls members.
+- Connected school sources use server-side Outlook/Gmail/Google Calendar connector calls, bounded scans with database leases and per-message markers, native Gemini extraction, and family-scoped captured events/actions. Why: scheduled imports stay authorised, idempotent, and independent of device sessions.
 - App sections are defined once in `src/config/appSections.ts` and reused by the dashboard and navigation. Why: labels, paths, and icons stay synchronized.
 - In-app feedback uses the Radix toast system through `use-toast`/`lib/toast`; Sonner is not mounted. Why: match the single bottom-centre Squirrel It snackbar experience.
 - Android app = Capacitor shell loading the published site; native notification code lives in `native/android/` and is copied into the CI-generated `android/` by `scripts/patch-android.mjs` (built by `.github/workflows/android.yml`). Why: no Android Studio needed and the `android/` folder stays disposable.

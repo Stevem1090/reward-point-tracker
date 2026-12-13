@@ -43,6 +43,7 @@ export async function providerRequest<T>(
   }
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${projectKey}`, 'X-Connection-Api-Key': connectionKey },
+    signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) {
     const details = (await response.text()).slice(0, 2000);
