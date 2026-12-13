@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert';
-import { hasNewCoreEventDetails, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
+import { hasNewCoreEventDetails, londonBoundary, londonDate, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
 
 Deno.test('monitors the requested schoolcomms domain case-insensitively', () => {
   assertEquals(matchesSender('Year3@SchoolComms.com', ['@schoolcomms.com']), true);
@@ -23,4 +23,11 @@ Deno.test('new core information updates an existing event', () => {
 
 Deno.test('a new required action updates an otherwise identical event', () => {
   assertEquals(hasNewCoreEventDetails(existing, { ...existing }, 1), true);
+});
+
+Deno.test('daily digest boundaries honour London winter and summer time', () => {
+  assertEquals(londonBoundary('2026-12-13'), '2026-12-13T00:00:00.000Z');
+  assertEquals(londonBoundary('2026-07-01'), '2026-06-30T23:00:00.000Z');
+  assertEquals(londonBoundary('2026-07-01', true), '2026-07-01T23:00:00.000Z');
+  assertEquals(londonDate(new Date('2026-07-01T23:30:00Z')), '2026-07-02');
 });

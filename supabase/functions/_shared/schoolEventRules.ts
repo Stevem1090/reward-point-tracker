@@ -1,3 +1,22 @@
+export function londonDate(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+export function londonBoundary(date: string, next = false): string {
+  const base = new Date(`${date}T00:00:00Z`);
+  if (next) base.setUTCDate(base.getUTCDate() + 1);
+  let guess = base;
+  for (let i = 0; i < 2; i++) {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(guess);
+    const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+    const represented = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+    guess = new Date(base.getTime() - (represented - guess.getTime()));
+  }
+  return guess.toISOString();
+}
+
 export function validSenderFilters(filters: string[]): string[] {
   return filters.map((filter) => filter.trim().toLowerCase()).filter((filter) =>
     /^@[a-z0-9.-]+\.[a-z]{2,}$/.test(filter) || /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(filter)

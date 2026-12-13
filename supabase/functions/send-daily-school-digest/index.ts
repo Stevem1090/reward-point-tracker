@@ -2,28 +2,10 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { GeminiError, geminiText } from '../_shared/gemini.ts';
 import { ProviderError, hasInternalKey, json } from '../_shared/connectedAccounts.ts';
+import { londonBoundary, londonDate } from '../_shared/schoolEventRules.ts';
 
 const BodySchema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).strict();
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function londonDate(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
-}
-
-function londonBoundary(date: string, next = false): string {
-  const base = new Date(`${date}T00:00:00Z`);
-  if (next) base.setUTCDate(base.getUTCDate() + 1);
-  let guess = base;
-  for (let i = 0; i < 2; i++) {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(guess);
-    const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-    const represented = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-    guess = new Date(base.getTime() - (represented - guess.getTime()));
-  }
-  return guess.toISOString();
-}
 
 async function sendDigestPush(admin: any, familyId: string, digest: any): Promise<void> {
   const { data: setting } = await admin.from('internal_settings').select('value').eq('key', 'push_internal_key').maybeSingle();

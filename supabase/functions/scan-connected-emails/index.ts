@@ -151,7 +151,9 @@ async function saveEmail(admin: any, integration: Integration, message: EmailMes
     .select('id').eq('integration_id', integration.id).eq('provider_message_id', message.id).maybeSingle();
   if (readError) throw readError;
   if (processed) return 0;
+  console.log(`Extracting one ${integration.provider} email for integration ${integration.id}`);
   const extraction = await extractEmail(integration, message);
+  console.log(`Extraction finished for integration ${integration.id}: ${extraction.events.length} candidate events`);
   let changed = 0;
   const source = integration.provider === 'outlook' ? 'outlook_email' : 'gmail_email';
   for (const event of extraction.events) {
@@ -304,6 +306,7 @@ async function runIntegration(admin: any, integration: Integration): Promise<any
     .or(`lease_expires_at.is.null,lease_expires_at.lt.${new Date().toISOString()}`).select('*').maybeSingle();
   if (lockError) throw lockError;
   if (!locked) return { integration_id: integration.id, skipped: 'already running' };
+  console.log(`Scan started for ${integration.provider} integration ${integration.id}`);
   try {
     let emails = 0;
     let events = 0;
@@ -312,6 +315,7 @@ async function runIntegration(admin: any, integration: Integration): Promise<any
     if (integration.scan_emails && integration.provider !== 'google_calendar' && validSenderFilters(integration.monitored_senders).length) {
       const batch = integration.provider === 'outlook' ? await outlookMessages(integration) : await gmailMessages(integration);
       hasMore = batch.hasMore;
+      console.log(`Mailbox returned ${batch.messages.length} matching email(s) for integration ${integration.id}; more=${batch.hasMore}`);
       for (const message of batch.messages) {
         events += await saveEmail(admin, integration, message);
         emails++;
@@ -323,6 +327,7 @@ async function runIntegration(admin: any, integration: Integration): Promise<any
       last_scanned_at: nextCursor ?? new Date().toISOString(), last_error: null, rate_limit_count: 0,
     }).eq('id', integration.id);
     if (error) throw error;
+    console.log(`Scan finished for integration ${integration.id}: ${emails} emails, ${events} changed events`);
     return { integration_id: integration.id, emails, events, hasMore };
   } catch (error) {
     const pause = pauseFor(error, integration);
