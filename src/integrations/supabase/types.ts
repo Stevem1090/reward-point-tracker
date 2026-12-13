@@ -682,6 +682,7 @@ export type Database = {
       family_event_actions: {
         Row: {
           created_at: string
+          deleted_at: string | null
           description: string
           due_date: string | null
           event_id: string
@@ -693,6 +694,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          deleted_at?: string | null
           description: string
           due_date?: string | null
           event_id: string
@@ -703,6 +705,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          deleted_at?: string | null
           description?: string
           due_date?: string | null
           event_id?: string
@@ -2340,6 +2343,7 @@ export type Database = {
         Returns: undefined
       }
       delete_captured_event: { Args: { _event: string }; Returns: undefined }
+      delete_event_action: { Args: { _action: string }; Returns: undefined }
       ensure_family: { Args: Record<PropertyKey, never>; Returns: string }
       get_invite_info: {
         Args: { _token: string }

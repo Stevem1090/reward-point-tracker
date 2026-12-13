@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, ChevronDown, ChevronRight, ExternalLink, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -8,44 +8,87 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useSchoolEvents, useSchoolFamily, useSchoolMutations, type SchoolAction, type SchoolEvent } from '@/hooks/useSchoolEvents';
-import { formatSchoolDate, formatSchoolTime, groupSchoolEvents, outlookAppLink, safeSchoolLink, schoolEventWindow } from '@/utils/schoolEvents';
+import { formatSchoolDate, formatSchoolTime, groupSchoolEvents, schoolEventWindow } from '@/utils/schoolEvents';
 import SchoolActionButton from './SchoolActionButton';
 
 const modalClass = '[&>button:last-child]:min-h-11 [&>button:last-child]:min-w-11';
 
+function SwipeToDelete({ onDelete, children }: { onDelete: () => void; children: ReactNode }) {
+  const [offset, setOffset] = useState(0);
+  const drag = useRef<{ x: number; y: number; base: number; horizontal: boolean | null } | null>(null);
+  const reveal = 88;
+  return (
+    <div className="relative overflow-hidden">
+      <button type="button" aria-label="Delete event for family" onClick={() => { setOffset(0); onDelete(); }}
+        className="absolute inset-y-0 right-0 flex w-[88px] items-center justify-center bg-destructive text-destructive-foreground" tabIndex={offset ? 0 : -1}>
+        <Trash2 className="h-5 w-5" />
+      </button>
+      <div
+        className="relative bg-card transition-transform duration-200 touch-pan-y"
+        style={{ transform: `translateX(${offset}px)`, transitionDuration: drag.current ? '0ms' : undefined }}
+        onPointerDown={(e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; drag.current = { x: e.clientX, y: e.clientY, base: offset, horizontal: null }; }}
+        onPointerMove={(e) => {
+          const d = drag.current; if (!d) return;
+          const dx = e.clientX - d.x; const dy = e.clientY - d.y;
+          if (d.horizontal === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) d.horizontal = Math.abs(dx) > Math.abs(dy);
+          if (d.horizontal) setOffset(Math.max(-reveal * 1.5, Math.min(0, d.base + dx)));
+        }}
+        onPointerUp={() => { const d = drag.current; drag.current = null; if (d?.horizontal) setOffset((o) => (o < -reveal / 2 ? -reveal : 0)); }}
+        onPointerCancel={() => { drag.current = null; setOffset((o) => (o < -reveal / 2 ? -reveal : 0)); }}
+        onClickCapture={(e) => { if (offset !== 0) { e.preventDefault(); e.stopPropagation(); setOffset(0); } }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function SchoolEventItem({ event, actions, onDelete }: { event: SchoolEvent; actions: SchoolAction[]; onDelete: () => void }) {
-  const webLink = safeSchoolLink(event.source_web_link);
-  const appLink = outlookAppLink(event.source, event.source_external_id);
+  const { removeAction } = useSchoolMutations();
   const description = event.description?.trim();
   const firstLine = description?.split(/\r?\n/).find((line) => line.trim())?.trim();
   const time = event.start_at ? formatSchoolTime(event.start_at) : '';
 
   return (
-    <Collapsible className="px-4 py-3">
-      <CollapsibleTrigger className="group flex min-h-11 w-full min-w-0 items-start gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="min-w-0 break-words font-medium leading-snug">{event.title}</span>
-            {time && <span className="shrink-0 text-sm font-medium text-muted-foreground">{time}</span>}
-          </span>
-          <span className="mt-1 block truncate text-sm text-muted-foreground group-data-[state=open]:hidden">{firstLine || 'View event details'}</span>
-        </span>
-        <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-3 pt-3">
-        {description && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{description}</p>}
-        {event.end_date && <p className="text-sm text-muted-foreground">Ends {formatSchoolDate(event.end_date)}</p>}
+    <SwipeToDelete onDelete={onDelete}>
+      <div className="px-4 py-3">
+        <Collapsible>
+          <CollapsibleTrigger className="group flex min-h-11 w-full min-w-0 items-start gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="min-w-0 flex-1">
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="min-w-0 break-words font-medium leading-snug">{event.title}</span>
+                {time && <span className="shrink-0 text-sm font-medium text-muted-foreground">{time}</span>}
+              </span>
+              {firstLine && <span className="mt-1 block truncate text-sm text-muted-foreground group-data-[state=open]:hidden">{firstLine}</span>}
+            </span>
+            {(description || event.end_date) && <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />}
+          </CollapsibleTrigger>
+          {(description || event.end_date) && (
+            <CollapsibleContent className="space-y-2 pt-1">
+              {description && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{description}</p>}
+              {event.end_date && <p className="text-sm text-muted-foreground">Ends {formatSchoolDate(event.end_date)}</p>}
+            </CollapsibleContent>
+          )}
+        </Collapsible>
         {actions.length > 0 && (
-          <Accordion type="single" collapsible>
+          <Accordion type="single" collapsible className="mt-1">
             <AccordionItem value="actions" className="border-0">
-              <AccordionTrigger className="min-h-11 py-2 text-sm hover:no-underline">
+              <AccordionTrigger className="min-h-11 py-2 text-sm font-semibold text-primary hover:no-underline">
                 {actions.length} Action{actions.length === 1 ? '' : 's'}
               </AccordionTrigger>
-              <AccordionContent className="space-y-3 pb-2">
+              <AccordionContent className="space-y-2 pb-1">
                 {actions.map((action) => (
                   <div key={action.id} className="space-y-2 rounded-lg bg-muted/40 p-3">
-                    <p className="break-words text-sm font-medium">{action.description}</p>
-                    {action.due_date && <p className="text-sm text-muted-foreground">Due {formatSchoolDate(action.due_date)}</p>}
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-medium">{action.description}</p>
+                        {action.due_date && <p className="text-sm text-muted-foreground">Due {formatSchoolDate(action.due_date)}</p>}
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 text-muted-foreground hover:text-destructive" aria-label="Remove action"
+                        disabled={removeAction.isPending} onClick={() => removeAction.mutate(action.id)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                     <SchoolActionButton action={action} />
                   </div>
                 ))}
@@ -53,25 +96,8 @@ function SchoolEventItem({ event, actions, onDelete }: { event: SchoolEvent; act
             </AccordionItem>
           </Accordion>
         )}
-        {(appLink || webLink) && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {appLink ? (
-              <Button asChild variant="outline" className="min-h-11">
-                <a href={appLink}><ExternalLink className="mr-2 h-4 w-4" />Open in Outlook app</a>
-              </Button>
-            ) : webLink && (
-              <Button asChild variant="outline" className="min-h-11">
-                <a href={webLink} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Open original email or event</a>
-              </Button>
-            )}
-            {appLink && webLink && <a href={webLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4">Open in browser instead</a>}
-          </div>
-        )}
-        <Button variant="ghost" className="min-h-11 px-0 text-destructive hover:text-destructive" onClick={onDelete}>
-          <Trash2 className="mr-2 h-4 w-4" />Delete event for family
-        </Button>
-      </CollapsibleContent>
-    </Collapsible>
+      </div>
+    </SwipeToDelete>
   );
 }
 
@@ -107,7 +133,7 @@ export default function SchoolEventsWidget() {
           </button>
         </SheetTrigger>
         <SheetContent side="bottom" className={`flex h-[90dvh] flex-col overflow-hidden p-4 sm:p-6 ${modalClass}`}>
-          <SheetHeader className="shrink-0 pr-10 text-left"><SheetTitle>School events</SheetTitle><SheetDescription>Today through {formatSchoolDate(window.endDate)}</SheetDescription></SheetHeader>
+          <SheetHeader className="shrink-0 pr-10 text-left"><SheetTitle>School events</SheetTitle><SheetDescription>Today through {formatSchoolDate(window.endDate)} · swipe an event left to delete</SheetDescription></SheetHeader>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pb-6">
             <Button asChild variant="outline" className="min-h-11"><Link to="/school-digest">Daily school digest</Link></Button>
             {failed ? <div role="alert"><p>Could not load school events.</p><Button className="mt-2 min-h-11" variant="outline" onClick={() => { void family.refetch(); void query.refetch(); }}>Retry</Button></div>

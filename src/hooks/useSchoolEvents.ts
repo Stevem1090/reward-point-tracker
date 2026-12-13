@@ -35,7 +35,7 @@ export function useSchoolEvents(familyId: string | undefined, startDate: string,
       const ids = (events ?? []).map((event) => event.id);
       if (!ids.length) return { events: [], actions: [] };
       const { data: actions, error: actionError } = await supabase.from('family_event_actions').select('*')
-        .eq('family_id', familyId!).in('event_id', ids).order('due_date', { nullsFirst: false });
+        .eq('family_id', familyId!).in('event_id', ids).is('deleted_at', null).order('due_date', { nullsFirst: false });
       if (actionError) throw actionError;
       return { events: events ?? [], actions: actions ?? [] };
     },
@@ -54,7 +54,7 @@ export function useSchoolDigest(familyId: string | undefined, date: string) {
       const ids = [...new Set(items.map((item) => item.action_id))];
       if (!ids.length) return { digest, items, actions: [] };
       const { data: actions, error: actionError } = await supabase.from('family_event_actions').select('*')
-        .eq('family_id', familyId!).in('id', ids);
+        .eq('family_id', familyId!).in('id', ids).is('deleted_at', null);
       if (actionError) throw actionError;
       return { digest, items, actions: actions ?? [] };
     },
@@ -85,5 +85,13 @@ export function useSchoolMutations() {
     onSuccess: async () => { toast({ title: 'Event removed for the family' }); await refresh(); },
     onError: failed,
   });
-  return { convert, remove };
+  const removeAction = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.rpc('delete_event_action', { _action: id });
+      if (error) throw error;
+    },
+    onSuccess: async () => { toast({ title: 'Action removed' }); await refresh(); },
+    onError: failed,
+  });
+  return { convert, remove, removeAction };
 }

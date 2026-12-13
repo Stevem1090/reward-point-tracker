@@ -51,7 +51,7 @@ async function buildDigest(admin: any, familyId: string, date: string, messages:
   const eventIds = (events ?? []).map((e: any) => e.id);
   let actions: any[] = [];
   if (eventIds.length) {
-    const { data, error } = await admin.from('family_event_actions').select('id,description,due_date,event_id,task_id').in('event_id', eventIds);
+    const { data, error } = await admin.from('family_event_actions').select('id,description,due_date,event_id,task_id').in('event_id', eventIds).is('deleted_at', null);
     if (error) throw error;
     actions = data ?? [];
   }
