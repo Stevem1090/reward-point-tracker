@@ -2291,6 +2291,32 @@ export type Database = {
     }
     Functions: {
       accept_family_invite: { Args: { _token: string }; Returns: string }
+      acquire_family_integration_lease: {
+        Args: { _integration: string }
+        Returns: {
+          ai_context_notes: string
+          created_at: string
+          enabled: boolean
+          family_id: string
+          id: string
+          last_error: string | null
+          last_scanned_at: string | null
+          lease_expires_at: string | null
+          monitored_senders: string[]
+          paused_reason: string | null
+          provider: string
+          rate_limit_count: number
+          scan_calendar: boolean
+          scan_emails: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "family_integrations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       check_and_send_reminders: {
         Args: Record<PropertyKey, never>
         Returns: undefined

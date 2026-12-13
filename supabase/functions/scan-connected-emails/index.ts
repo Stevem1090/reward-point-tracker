@@ -300,10 +300,7 @@ function pauseFor(error: unknown, integration: Integration): { paused_reason: st
 }
 
 async function runIntegration(admin: any, integration: Integration): Promise<any> {
-  const lease = new Date(Date.now() + 10 * 60000).toISOString();
-  const { data: locked, error: lockError } = await admin.from('family_integrations').update({ lease_expires_at: lease })
-    .eq('id', integration.id).eq('enabled', true).is('paused_reason', null)
-    .or(`lease_expires_at.is.null,lease_expires_at.lt.${new Date().toISOString()}`).select('*').maybeSingle();
+  const { data: locked, error: lockError } = await admin.rpc('acquire_family_integration_lease', { _integration: integration.id });
   if (lockError) throw lockError;
   if (!locked) return { integration_id: integration.id, skipped: 'already running' };
   console.log(`Scan started for ${integration.provider} integration ${integration.id}`);
