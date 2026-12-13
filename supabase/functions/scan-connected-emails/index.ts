@@ -170,7 +170,15 @@ async function saveEmail(admin: any, integration: Integration, message: EmailMes
   return changed;
 }
 
-async function outlookMessages(integration: Integration): Promise<{ messages: EmailMessage[]; hasMore: boolean; cursor: number | null }> {
+async function alreadyProcessed(admin: any, integration: Integration, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const { data, error } = await admin.from('family_email_messages').select('provider_message_id')
+    .eq('integration_id', integration.id).in('provider_message_id', ids);
+  if (error) throw error;
+  return new Set((data ?? []).map((row: { provider_message_id: string }) => row.provider_message_id));
+}
+
+async function outlookMessages(admin: any, integration: Integration): Promise<{ messages: EmailMessage[]; hasMore: boolean; cursor: number | null }> {
   const since = integration.last_scanned_at ?? new Date(Date.now() - 7 * 86400000).toISOString();
   const data = await providerRequest<{ value?: any[] }>('outlook', '/me/messages', {
     '$top': PROVIDER_PAGE, '$orderby': 'receivedDateTime asc',
@@ -179,12 +187,14 @@ async function outlookMessages(integration: Integration): Promise<{ messages: Em
   });
   const raw = data.value ?? [];
   const matching = raw.filter((m) => matchesSender(m.from?.emailAddress?.address ?? '', validSenderFilters(integration.monitored_senders)));
-  const messages = matching.slice(0, EMAIL_BATCH).map((m) => ({
+  const processed = await alreadyProcessed(admin, integration, matching.map((m) => m.id));
+  const fresh = matching.filter((m) => !processed.has(m.id));
+  const messages = fresh.slice(0, EMAIL_BATCH).map((m) => ({
     id: m.id, subject: clean(m.subject, 500), sender: m.from.emailAddress.address,
     receivedAt: m.receivedDateTime, webLink: clean(m.webLink, 2000),
     body: htmlToText(m.body?.content ?? ''),
   }));
-  const hasMore = raw.length >= PROVIDER_PAGE || matching.length > EMAIL_BATCH;
+  const hasMore = raw.length >= PROVIDER_PAGE || fresh.length > EMAIL_BATCH;
   const last = messages.at(-1)?.receivedAt ?? raw.at(-1)?.receivedDateTime;
   return { messages, hasMore, cursor: hasMore && last ? Date.parse(last) : null };
 }
@@ -205,7 +215,7 @@ function gmailBody(payload: any): string {
   return plain || htmlToText(html);
 }
 
-async function gmailMessages(integration: Integration): Promise<{ messages: EmailMessage[]; hasMore: boolean; cursor: number | null }> {
+async function gmailMessages(admin: any, integration: Integration): Promise<{ messages: EmailMessage[]; hasMore: boolean; cursor: number | null }> {
   const since = Math.floor(new Date(integration.last_scanned_at ?? Date.now() - 7 * 86400000).getTime() / 1000);
   const senders = validSenderFilters(integration.monitored_senders).map((s) => `from:${s.replace(/^@/, '')}`).join(' ');
   if (!senders) return { messages: [], hasMore: false, cursor: null };
@@ -219,7 +229,9 @@ async function gmailMessages(integration: Integration): Promise<{ messages: Emai
     }));
   }
   metadata.sort((a, b) => Number(a.internalDate ?? 0) - Number(b.internalDate ?? 0));
-  const selected = metadata.slice(0, EMAIL_BATCH);
+  const processed = await alreadyProcessed(admin, integration, metadata.map((m) => m.id));
+  const fresh = metadata.filter((m) => !processed.has(m.id));
+  const selected = fresh.slice(0, EMAIL_BATCH);
   const messages: EmailMessage[] = [];
   for (const meta of selected) {
     const full = await providerRequest<any>('gmail', `/users/me/messages/${encodeURIComponent(meta.id)}`, { format: 'full' });
@@ -230,7 +242,7 @@ async function gmailMessages(integration: Integration): Promise<{ messages: Emai
       body: gmailBody(full.payload),
     });
   }
-  const hasMore = (list.messages?.length ?? 0) >= PROVIDER_PAGE || metadata.length > EMAIL_BATCH;
+  const hasMore = (list.messages?.length ?? 0) >= PROVIDER_PAGE || fresh.length > EMAIL_BATCH;
   const last = selected.at(-1)?.internalDate ?? metadata.at(-1)?.internalDate;
   return { messages, hasMore, cursor: hasMore && last ? Number(last) : null };
 }
@@ -310,7 +322,7 @@ async function runIntegration(admin: any, integration: Integration): Promise<any
     let hasMore = false;
     let nextCursor: string | null = null;
     if (integration.scan_emails && integration.provider !== 'google_calendar' && validSenderFilters(integration.monitored_senders).length) {
-      const batch = integration.provider === 'outlook' ? await outlookMessages(integration) : await gmailMessages(integration);
+      const batch = integration.provider === 'outlook' ? await outlookMessages(admin, integration) : await gmailMessages(admin, integration);
       hasMore = batch.hasMore;
       console.log(`Mailbox returned ${batch.messages.length} matching email(s) for integration ${integration.id}; more=${batch.hasMore}`);
       for (const message of batch.messages) {
