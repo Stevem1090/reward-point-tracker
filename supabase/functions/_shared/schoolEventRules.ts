@@ -45,7 +45,17 @@ function eventTitleTokens(title: string): Set<string> {
   return new Set(normalised.split(/\s+/).filter((word) => word && !TITLE_FILLER_WORDS.has(word)));
 }
 
-/** Match AI wording variations without merging separate sessions or events on other dates. */
+/** Compare only the meaningful title tokens, allowing AI wording variations. */
+export function isSameCapturedEventTitle(first: Pick<EventIdentityFields, 'title'>, second: Pick<EventIdentityFields, 'title'>): boolean {
+  const firstTokens = eventTitleTokens(first.title);
+  const secondTokens = eventTitleTokens(second.title);
+  if (!firstTokens.size || !secondTokens.size) return false;
+  const shared = [...firstTokens].filter((word) => secondTokens.has(word));
+  const all = new Set([...firstTokens, ...secondTokens]);
+  return shared.length === all.size || shared.length / all.size >= 0.7;
+}
+
+/** Match ordinary repeats without merging separate sessions or events on other dates. */
 export function isSameCapturedEvent(first: EventIdentityFields, second: EventIdentityFields): boolean {
   if (first.event_date !== second.event_date) return false;
   if (first.start_at && second.start_at) {
@@ -53,12 +63,27 @@ export function isSameCapturedEvent(first: EventIdentityFields, second: EventIde
     const secondTime = Date.parse(second.start_at);
     if (Number.isFinite(firstTime) && Number.isFinite(secondTime) && firstTime !== secondTime) return false;
   }
-  const firstTokens = eventTitleTokens(first.title);
-  const secondTokens = eventTitleTokens(second.title);
-  if (!firstTokens.size || !secondTokens.size) return false;
-  const shared = [...firstTokens].filter((word) => secondTokens.has(word));
-  const all = new Set([...firstTokens, ...secondTokens]);
-  return shared.length === all.size || shared.length / all.size >= 0.7;
+  return isSameCapturedEventTitle(first, second);
+}
+
+/** Explicit corrections may change date/time, but an announced previous date must still agree. */
+export function isUpdatedCapturedEvent(
+  candidate: EventIdentityFields,
+  incoming: EventIdentityFields,
+  previousEventDate: string | null,
+): boolean {
+  if (previousEventDate && candidate.event_date !== previousEventDate) return false;
+  return isSameCapturedEventTitle(candidate, incoming);
+}
+
+/** Preserve a known time when an event moves to another date. */
+export function moveEventDateTime(value: string | null, fromDate: string, toDate: string): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return value;
+  const from = Date.parse(`${fromDate}T00:00:00Z`);
+  const to = Date.parse(`${toDate}T00:00:00Z`);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return value;
+  const moved = new Date(Date.parse(`${value.slice(0, 10)}T00:00:00Z`) + (to - from));
+  return `${moved.toISOString().slice(0, 10)}${value.slice(10)}`;
 }
 
 /** Do not replace a useful description with a shorter reminder's paraphrase. */
@@ -76,7 +101,6 @@ export function moreInformativeDescription(existing: string | null, incoming: st
 
 export type EventChangeFields = {
   description: string | null;
-  category: string | null;
   start_at: string | null;
   end_at: string | null;
   end_date: string | null;
@@ -86,7 +110,6 @@ export type EventChangeFields = {
 export function hasNewCoreEventDetails(existing: EventChangeFields, incoming: EventChangeFields, newActionCount: number): boolean {
   return newActionCount > 0 || Boolean(
     (incoming.description && incoming.description !== existing.description) ||
-    (incoming.category && incoming.category !== existing.category) ||
     (incoming.start_at && incoming.start_at !== existing.start_at) ||
     (incoming.end_at && incoming.end_at !== existing.end_at) ||
     (incoming.end_date && incoming.end_date !== existing.end_date)

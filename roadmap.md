@@ -11,6 +11,9 @@
 - [x] Complete live Gmail and Outlook scans, process two Schoolcomms receipts, and verify repeat-page deduplication
 - [x] Fix Outlook sender-only search, complete the seven-day backfill, and verify repeat-scan deduplication
 - [x] Match same-day AI title variations, merge the castle and movie/picnic duplicates, and verify repeat scans
+- [x] Redesign the expanded summary as day cards with inline descriptions and action accordions; remove categories and prefer Outlook app links; verify sample layouts at 320/411px
+- [x] Update existing events when later emails change their date or time, with focused regression tests and a successful deployed scan
+- [ ] Open an Outlook app link on a physical phone and observe a real rescheduled school email — requires a phone with Outlook installed and a real correction email
 
 ## Meal suggestions and half-star reviews
 - [x] Preserve all existing dinners as context during partial regeneration and reject duplicates

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { groupSchoolEvents, localDateKey, parseDigestActions, safeSchoolLink, schoolEventWindow, validSchoolDate } from '../src/utils/schoolEvents';
+import { formatSchoolTime, groupSchoolEvents, localDateKey, outlookAppLink, parseDigestActions, safeSchoolLink, schoolEventWindow, validSchoolDate } from '../src/utils/schoolEvents';
 
 describe('school event window', () => {
   test('Monday includes the following Sunday, not this Sunday', () => {
@@ -46,6 +46,19 @@ test('allows only HTTP and HTTPS source links', () => {
   expect(safeSchoolLink('https://school.example/event')).toBe('https://school.example/event');
   expect(safeSchoolLink('javascript:alert(1)')).toBeUndefined();
   expect(safeSchoolLink('/relative')).toBeUndefined();
+});
+
+test('builds Outlook app links only for captured Outlook emails', () => {
+  expect(outlookAppLink('outlook_email', 'message/id+1')).toBe('ms-outlook://emails/message/open?restID=message%2Fid%2B1');
+  expect(outlookAppLink('gmail_email', 'message-1')).toBeUndefined();
+  expect(outlookAppLink('outlook_calendar', 'event-1')).toBeUndefined();
+  expect(outlookAppLink('outlook_email', null)).toBeUndefined();
+});
+
+test('formats captured school times without shifting local or London times', () => {
+  expect(formatSchoolTime('2026-12-17T09:15:00')).toBe('09:15');
+  expect(formatSchoolTime('2026-07-01T09:15:00+01:00')).toBe('09:15');
+  expect(formatSchoolTime('not-a-date')).toBe('');
 });
 
 test('parses digest snapshots defensively', () => {

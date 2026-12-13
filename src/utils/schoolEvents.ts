@@ -42,6 +42,21 @@ export function safeSchoolLink(value: string | null) {
   }
 }
 
+export function outlookAppLink(source: string, externalId: string | null) {
+  if (source !== 'outlook_email' || !externalId?.trim()) return undefined;
+  return `ms-outlook://emails/message/open?restID=${encodeURIComponent(externalId.trim())}`;
+}
+
+export function formatSchoolTime(value: string) {
+  const localTime = value.match(/^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})(?!.*(?:Z|[+-]\d{2}:\d{2})$)/);
+  if (localTime) return localTime[1];
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/London',
+  }).format(parsed);
+}
+
 export type DigestAction = {
   action_id: string;
   description: string;
