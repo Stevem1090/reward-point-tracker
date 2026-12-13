@@ -9,6 +9,7 @@
 - [x] Add focused tests, deploy functions, schedule jobs, and check mobile layouts at 320/411px
 - [ ] Verify signed-in settings, deletion, task conversion and the 6pm notification — no preview session is available and the scheduled digest has not run
 - [x] Complete live Gmail and Outlook scans, process two Schoolcomms receipts, and verify repeat-page deduplication
+- [x] Fix Outlook sender-only search, complete the seven-day backfill, and verify repeat-scan deduplication
 
 ## Meal suggestions and half-star reviews
 - [x] Preserve all existing dinners as context during partial regeneration and reject duplicates
