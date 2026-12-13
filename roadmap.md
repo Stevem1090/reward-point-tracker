@@ -8,7 +8,7 @@
 - [x] Build the 18:00 Europe/London digest view and independent push notification
 - [x] Add focused tests, deploy functions, schedule jobs, and check mobile layouts at 320/411px
 - [ ] Verify signed-in settings, deletion, task conversion and the 6pm notification — no preview session is available and the scheduled digest has not run
-- [ ] Complete and inspect the first live Outlook extraction
+- [x] Complete live Gmail and Outlook scans, process two Schoolcomms receipts, and verify repeat-page deduplication
 
 ## Meal suggestions and half-star reviews
 - [x] Preserve all existing dinners as context during partial regeneration and reject duplicates
@@ -39,7 +39,7 @@
 - [x] Switch all seven AI edge functions to the saved Google key, preserving feature behaviour
 - [x] Pace Vinted analysis starts and preserve Google quota/error messages
 - [x] Run focused tests and deploy all seven functions
-- [ ] Verify live Google responses — blocked by Google returning HTTP 404 from its documented Gemini endpoint; authenticated app checks are unavailable for this external Supabase project
+- [x] Verify live Google responses through successful Schoolcomms email extraction in the deployed scanner
 
 ## Vinted drafts
 - [x] Replace AI writing rules and add soft review warnings
