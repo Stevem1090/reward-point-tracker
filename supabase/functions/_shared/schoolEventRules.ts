@@ -28,6 +28,39 @@ export function matchesSender(address: string, filters: string[]): boolean {
   return validSenderFilters(filters).some((filter) => filter.startsWith('@') ? email.endsWith(filter) : email === filter);
 }
 
+export type EventIdentityFields = {
+  title: string;
+  event_date: string;
+  start_at?: string | null;
+};
+
+const TITLE_FILLER_WORDS = new Set(['a', 'an', 'and', 'at', 'day', 'for', 'in', 'morning', 'of', 'on', 'the', 'to', 'with']);
+
+function eventTitleTokens(title: string): Set<string> {
+  const normalised = title.toLowerCase()
+    .replace(/\b(?:year|yr)\s*\d+\b/g, ' ')
+    .replace(/\bdesign\s*(?:and|&)\s*technology\b/g, ' dt ')
+    .replace(/\bmove\b/g, 'movie')
+    .replace(/[^a-z0-9]+/g, ' ');
+  return new Set(normalised.split(/\s+/).filter((word) => word && !TITLE_FILLER_WORDS.has(word)));
+}
+
+/** Match AI wording variations without merging separate sessions or events on other dates. */
+export function isSameCapturedEvent(first: EventIdentityFields, second: EventIdentityFields): boolean {
+  if (first.event_date !== second.event_date) return false;
+  if (first.start_at && second.start_at) {
+    const firstTime = Date.parse(first.start_at);
+    const secondTime = Date.parse(second.start_at);
+    if (Number.isFinite(firstTime) && Number.isFinite(secondTime) && firstTime !== secondTime) return false;
+  }
+  const firstTokens = eventTitleTokens(first.title);
+  const secondTokens = eventTitleTokens(second.title);
+  if (!firstTokens.size || !secondTokens.size) return false;
+  const shared = [...firstTokens].filter((word) => secondTokens.has(word));
+  const all = new Set([...firstTokens, ...secondTokens]);
+  return shared.length === all.size || shared.length / all.size >= 0.7;
+}
+
 export type EventChangeFields = {
   description: string | null;
   category: string | null;

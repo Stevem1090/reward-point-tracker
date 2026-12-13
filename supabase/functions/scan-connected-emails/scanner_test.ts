@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert';
-import { hasNewCoreEventDetails, londonBoundary, londonDate, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
+import { hasNewCoreEventDetails, isSameCapturedEvent, londonBoundary, londonDate, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
 import { outlookNextPage, outlookSearchRequest } from './outlook.ts';
 
 Deno.test('monitors the requested schoolcomms domain case-insensitively', () => {
@@ -58,6 +58,38 @@ Deno.test('new core information updates an existing event', () => {
 
 Deno.test('a new required action updates an otherwise identical event', () => {
   assertEquals(hasNewCoreEventDetails(existing, { ...existing }, 1), true);
+});
+
+Deno.test('castle day and morning wording identify the same event', () => {
+  assertEquals(isSameCapturedEvent(
+    { title: 'Year 3 Castle DT Day', event_date: '2026-12-16', start_at: '2026-12-16T09:00:00' },
+    { title: 'Year 3 Castle DT Morning', event_date: '2026-12-16' },
+  ), true);
+});
+
+Deno.test('movie picnic wording, order and the move typo identify the same event', () => {
+  assertEquals(isSameCapturedEvent(
+    { title: 'Year 3 Movie Afternoon and Christmas Picnic', event_date: '2026-12-17' },
+    { title: 'Year 3 Picnic and Move Afternoon', event_date: '2026-12-17' },
+  ), true);
+});
+
+Deno.test('different events on the same date stay separate', () => {
+  assertEquals(isSameCapturedEvent(
+    { title: 'Year 3 Christmas Lunch', event_date: '2026-12-17' },
+    { title: 'Year 3 Christmas Party', event_date: '2026-12-17' },
+  ), false);
+});
+
+Deno.test('matching titles on different dates or at different explicit times stay separate', () => {
+  assertEquals(isSameCapturedEvent(
+    { title: 'Year 3 Castle DT Day', event_date: '2026-12-16' },
+    { title: 'Year 3 Castle DT Morning', event_date: '2026-12-17' },
+  ), false);
+  assertEquals(isSameCapturedEvent(
+    { title: 'Year 3 Castle DT Morning', event_date: '2026-12-16', start_at: '2026-12-16T09:00:00Z' },
+    { title: 'Year 3 Castle DT Morning', event_date: '2026-12-16', start_at: '2026-12-16T13:00:00Z' },
+  ), false);
 });
 
 Deno.test('daily digest boundaries honour London winter and summer time', () => {

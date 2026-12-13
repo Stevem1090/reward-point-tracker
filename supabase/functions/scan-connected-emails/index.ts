@@ -5,7 +5,7 @@ import { GeminiError, geminiJson } from '../_shared/gemini.ts';
 import {
   ConnectedProvider, ProviderError, decodeBase64Url, hasInternalKey, htmlToText, json, providerRequest,
 } from '../_shared/connectedAccounts.ts';
-import { hasNewCoreEventDetails, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
+import { hasNewCoreEventDetails, isSameCapturedEvent, matchesSender, validSenderFilters } from '../_shared/schoolEventRules.ts';
 import { outlookNextPage, outlookSearchRequest, type OutlookRequest } from './outlook.ts';
 
 const BodySchema = z.object({ integration_id: z.string().uuid().optional() }).strict();
@@ -68,14 +68,19 @@ async function saveCapturedEvent(
   const event = normaliseEvent(raw);
   if (!event) return 'skipped';
   const print = await fingerprint(event.title, event.event_date);
-  const { data: existing, error: findError } = await admin.from('family_captured_events')
-    .select('*').eq('family_id', integration.family_id).eq('fingerprint', print).maybeSingle();
+  const startAt = event.start_at ?? (event.event_time ? `${event.event_date}T${event.event_time}:00` : null);
+  const { data: sameDayRows, error: findError } = await admin.from('family_captured_events')
+    .select('*').eq('family_id', integration.family_id).eq('event_date', event.event_date).order('created_at');
   if (findError) throw findError;
-  if (existing?.deleted_at) return 'deleted';
+  const sameDayEvents = sameDayRows ?? [];
+  const exact = sameDayEvents.find((candidate: any) => candidate.fingerprint === print);
+  if (exact?.deleted_at) return 'deleted';
+  const identity = { title: event.title, event_date: event.event_date, start_at: startAt };
+  const existing = exact ?? sameDayEvents.find((candidate: any) => !candidate.deleted_at && isSameCapturedEvent(candidate, identity));
+  if (!existing && sameDayEvents.some((candidate: any) => candidate.deleted_at && isSameCapturedEvent(candidate, identity))) return 'deleted';
 
   let eventId = existing?.id as string | undefined;
   if (!existing) {
-    const startAt = event.start_at ?? (event.event_time ? `${event.event_date}T${event.event_time}:00` : null);
     const { data, error } = await admin.from('family_captured_events').insert({
       family_id: integration.family_id, integration_id: integration.id, source,
       source_external_id: externalId, source_web_link: webLink || null, fingerprint: print,
@@ -93,13 +98,13 @@ async function saveCapturedEvent(
   const newActions = (event.actions ?? []).filter((action) => !oldActionNames.has(action.description.trim().toLowerCase()));
   const coreChanged = Boolean(existing && hasNewCoreEventDetails(existing, {
     description: event.description ?? null, category: event.category ?? null,
-    start_at: event.start_at ?? null, end_at: event.end_at ?? null, end_date: event.end_date ?? null,
+    start_at: startAt, end_at: event.end_at ?? null, end_date: event.end_date ?? null,
   }, 0));
   if (existing && (coreChanged || newActions.length)) {
     const { error } = await admin.from('family_captured_events').update({
       description: event.description ?? existing.description,
       category: event.category ?? existing.category,
-      start_at: event.start_at ?? existing.start_at,
+      start_at: startAt ?? existing.start_at,
       end_at: event.end_at ?? existing.end_at,
       end_date: event.end_date ?? existing.end_date,
       integration_id: integration.id, source_external_id: externalId, source_web_link: webLink || existing.source_web_link,
