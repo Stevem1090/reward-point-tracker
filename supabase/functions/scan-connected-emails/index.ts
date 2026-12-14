@@ -371,6 +371,10 @@ async function runIntegration(admin: any, integration: Integration): Promise<any
   if (!locked) return { integration_id: integration.id, skipped: 'already running' };
   console.log(`Scan started for ${integration.provider} integration ${integration.id}`);
   try {
+    const { data: schoolSettings, error: settingsError } = await admin.from('family_school_settings')
+      .select('ai_context_notes').eq('family_id', integration.family_id).maybeSingle();
+    if (settingsError) throw settingsError;
+    integration.ai_context_notes = schoolSettings?.ai_context_notes ?? integration.ai_context_notes;
     let emails = 0;
     let events = 0;
     let hasMore = false;

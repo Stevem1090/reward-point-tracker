@@ -921,6 +921,36 @@ export type Database = {
           },
         ]
       }
+      family_school_settings: {
+        Row: {
+          ai_context_notes: string
+          created_at: string
+          family_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_context_notes?: string
+          created_at?: string
+          family_id?: string
+          updated_at?: string
+        }
+        Update: {
+          ai_context_notes?: string
+          created_at?: string
+          family_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "family_school_settings_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: true
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       financial_advice_runs: {
         Row: {
           advice_markdown: string | null
