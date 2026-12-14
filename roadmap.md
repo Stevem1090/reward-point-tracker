@@ -15,6 +15,7 @@
 - [x] Update existing events when later emails change their date or time, with focused regression tests and a successful deployed scan
 - [ ] Open an Outlook app link on a physical phone and observe a real rescheduled school email — requires a phone with Outlook installed and a real correction email
 - [x] Simplify school settings to shared AI instructions, email-only account status, scanning controls, and disconnect; test and deploy the scanner
+- [x] Show each authorised Outlook/Gmail address and clarify that Enable account includes the mailbox without automatically starting scans
 
 ## Meal suggestions and half-star reviews
 - [x] Preserve all existing dinners as context during partial regeneration and reject duplicates

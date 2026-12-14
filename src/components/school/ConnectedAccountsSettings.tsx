@@ -95,7 +95,8 @@ function IntegrationEditor({ integration, editable }: { integration: SchoolInteg
   const qc = useQueryClient();
   const { toast } = useToast();
   const name = providerNames[integration.provider] ?? integration.provider;
-  const connected = integration.enabled;
+  const enabled = integration.enabled;
+  const accountEmail = integration.account_email;
   const refresh = () => qc.invalidateQueries({ queryKey: ['school'] });
   const failure = (error: Error) => toast({ title: 'School account update failed', description: error.message, variant: 'destructive' });
 
@@ -139,7 +140,7 @@ function IntegrationEditor({ integration, editable }: { integration: SchoolInteg
       setDirty(false);
       setScanning(false);
       toast({
-        title: connect ? `${name} connected` : `${name} disconnected`,
+        title: connect ? `${name} enabled` : `${name} disconnected`,
         description: connect ? 'Turn on email scanning and save when you are ready.' : 'Existing school events and actions have been kept.',
       });
       await refresh();
@@ -169,7 +170,7 @@ function IntegrationEditor({ integration, editable }: { integration: SchoolInteg
   });
 
   const busy = save.isPending || scan.isPending || setConnection.isPending;
-  const scanningStatus = !connected ? 'Email scanning off'
+  const scanningStatus = !enabled ? 'Not included in school summaries'
     : integration.paused_reason ? 'Scanning paused'
       : integration.scan_emails ? 'Scanning school emails' : 'Email scanning off';
 
@@ -182,13 +183,14 @@ function IntegrationEditor({ integration, editable }: { integration: SchoolInteg
           </div>
           <div className="min-w-0">
             <h3 className="font-semibold">{name}</h3>
-            <p className="text-sm text-muted-foreground">{scanningStatus}</p>
+            <p className="break-all text-sm text-foreground">{accountEmail ?? 'Mailbox address unavailable'}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{scanningStatus}</p>
           </div>
         </div>
-        <Badge variant={connected ? 'default' : 'secondary'}>{connected ? 'Connected' : 'Not connected'}</Badge>
+        <Badge variant={enabled ? 'default' : 'secondary'}>{enabled ? 'Enabled' : 'Not enabled'}</Badge>
       </div>
 
-      {connected ? <>
+      {enabled ? <>
         <div className="flex min-h-11 items-center justify-between gap-4">
           <Label htmlFor={`${integration.id}-emails`} className="flex min-h-11 flex-1 items-center">Scan school emails</Label>
           <Switch
@@ -227,9 +229,11 @@ function IntegrationEditor({ integration, editable }: { integration: SchoolInteg
           {!dirty && !scanning && <p className="w-full text-sm text-muted-foreground">Turn on email scanning and save to include this account.</p>}
         </div>}
       </> : <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">This account is not included in school email summaries.</p>
+        <p className="text-sm text-muted-foreground">
+          {accountEmail ? `${accountEmail} is already authorised. Enable it to include this mailbox in school summaries.` : 'This mailbox is already authorised. Enable it to include it in school summaries.'}
+        </p>
         {editable && <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => setConnection.mutate(true)}>
-          <Link2 className="mr-2 h-4 w-4" aria-hidden="true" />{setConnection.isPending ? 'Connecting…' : 'Connect account'}
+          <Link2 className="mr-2 h-4 w-4" aria-hidden="true" />{setConnection.isPending ? 'Enabling…' : 'Enable account'}
         </Button>}
       </div>}
 
@@ -272,7 +276,7 @@ export default function ConnectedAccountsSettings() {
     <Card>
       <CardHeader>
         <CardTitle>School email accounts</CardTitle>
-        <CardDescription>Choose which connected email accounts are included in school summaries.</CardDescription>
+        <CardDescription>These mailboxes are already authorised. Enable an account to include it in school summaries, then choose its email scanning settings.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Button asChild variant="outline" className="min-h-11"><Link to="/school-digest">View daily school digest</Link></Button>
