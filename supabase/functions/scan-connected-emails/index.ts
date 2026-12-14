@@ -5,7 +5,7 @@ import { GeminiError, geminiJson } from '../_shared/gemini.ts';
 import {
   ConnectedProvider, ProviderError, decodeBase64Url, hasInternalKey, htmlToText, json, providerRequest,
 } from '../_shared/connectedAccounts.ts';
-import { hasNewCoreEventDetails, isSameCapturedEvent, isUpdatedCapturedEvent, matchesSender, moreInformativeDescription, moveEventDateTime, validSenderFilters } from '../_shared/schoolEventRules.ts';
+import { hasNewCoreEventDetails, isSameCapturedEvent, isUpdatedCapturedEvent, londonLocalToUtc, matchesSender, moreInformativeDescription, moveEventDateTime, validSenderFilters } from '../_shared/schoolEventRules.ts';
 import { outlookNextPage, outlookSearchRequest, type OutlookRequest } from './outlook.ts';
 
 const BodySchema = z.object({ integration_id: z.string().uuid().optional() }).strict();
@@ -69,7 +69,7 @@ async function saveCapturedEvent(
   const event = normaliseEvent(raw);
   if (!event) return 'skipped';
   const print = await fingerprint(event.title, event.event_date);
-  const startAt = event.start_at ?? (event.event_time ? `${event.event_date}T${event.event_time}:00` : null);
+  const startAt = event.start_at ?? (event.event_time ? londonLocalToUtc(event.event_date, event.event_time) : null);
   const { data: sameDayRows, error: findError } = await admin.from('family_captured_events')
     .select('*').eq('family_id', integration.family_id).eq('event_date', event.event_date).order('created_at');
   if (findError) throw findError;

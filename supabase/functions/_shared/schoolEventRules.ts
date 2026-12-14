@@ -79,6 +79,14 @@ export function isUpdatedCapturedEvent(
 /** Preserve a known time when an event moves to another date. */
 export function moveEventDateTime(value: string | null, fromDate: string, toDate: string): string | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return value;
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/.test(value) && Number.isFinite(Date.parse(value))) {
+    const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(value));
+    const londonDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date(value));
+    const shift = Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`);
+    if (!Number.isFinite(shift)) return value;
+    const target = new Date(Date.parse(`${londonDate}T00:00:00Z`) + shift).toISOString().slice(0, 10);
+    return londonLocalToUtc(target, hhmm) ?? value;
+  }
   const from = Date.parse(`${fromDate}T00:00:00Z`);
   const to = Date.parse(`${toDate}T00:00:00Z`);
   if (!Number.isFinite(from) || !Number.isFinite(to)) return value;
@@ -114,4 +122,21 @@ export function hasNewCoreEventDetails(existing: EventChangeFields, incoming: Ev
     (incoming.end_at && incoming.end_at !== existing.end_at) ||
     (incoming.end_date && incoming.end_date !== existing.end_date)
   );
+}
+
+/** Convert a UK wall-clock date and HH:mm time to a UTC ISO timestamp (handles GMT/BST). */
+export function londonLocalToUtc(date: string, time: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
+  const naive = Date.parse(`${date}T${time}:00Z`);
+  if (!Number.isFinite(naive)) return null;
+  const offsetAt = (ms: number) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/London', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+    return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`) - ms;
+  };
+  let utc = naive - offsetAt(naive);
+  utc = naive - offsetAt(utc);
+  return new Date(utc).toISOString();
 }

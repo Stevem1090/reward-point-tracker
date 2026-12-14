@@ -139,3 +139,10 @@ Deno.test('daily digest boundaries honour London winter and summer time', () => 
   assertEquals(londonBoundary('2026-07-01', true), '2026-07-01T23:00:00.000Z');
   assertEquals(londonDate(new Date('2026-07-01T23:30:00Z')), '2026-07-02');
 });
+
+Deno.test('email event times are stored as UK time in summer and winter', async () => {
+  const { londonLocalToUtc, moveEventDateTime } = await import('../_shared/schoolEventRules.ts');
+  if (londonLocalToUtc('2027-06-10', '09:00') !== '2027-06-10T08:00:00.000Z') throw new Error('BST wrong');
+  if (londonLocalToUtc('2026-12-16', '09:00') !== '2026-12-16T09:00:00.000Z') throw new Error('GMT wrong');
+  if (moveEventDateTime('2027-03-26T09:00:00+00:00', '2027-03-26', '2027-04-02') !== '2027-04-02T08:00:00.000Z') throw new Error('move across BST wrong');
+});
