@@ -1,0 +1,1 @@
+ALTER TABLE public.family_integrations ADD COLUMN account_email text;

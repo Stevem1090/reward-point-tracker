@@ -740,6 +740,7 @@ export type Database = {
       }
       family_integrations: {
         Row: {
+          account_email: string | null
           ai_context_notes: string
           created_at: string
           enabled: boolean
@@ -758,6 +759,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_email?: string | null
           ai_context_notes?: string
           created_at?: string
           enabled?: boolean
@@ -775,6 +777,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          account_email?: string | null
           ai_context_notes?: string
           created_at?: string
           enabled?: boolean
@@ -2327,6 +2330,7 @@ export type Database = {
       acquire_family_integration_lease: {
         Args: { _integration: string }
         Returns: {
+          account_email: string | null
           ai_context_notes: string
           created_at: string
           enabled: boolean
