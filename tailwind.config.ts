@@ -83,6 +83,8 @@ export default {
 				'soft-pink': '#FFDEE2',
 			'soft-blue': '#D3E4FD',
 			'soft-teal': '#CCFBF1',
+			// Faded tint of the brand purple, themed in index.css
+			'soft-primary': 'hsl(var(--soft-primary))',
 		},
 			borderRadius: {
 				lg: 'var(--radius)',

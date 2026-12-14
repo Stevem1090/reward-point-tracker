@@ -26,6 +26,9 @@
     --accent: 45 93% 47%;
     --accent-foreground: 222.2 47.4% 11.2%;
 
+    /* Faded tint of the brand purple (#7C3AED, the logo colour) */
+    --soft-primary: 262 83% 96%;
+
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
 
@@ -76,6 +79,8 @@
 
     --accent: 217.2 32.6% 17.5%;
     --accent-foreground: 210 40% 98%;
+
+    --soft-primary: 262 45% 18%;
 
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;

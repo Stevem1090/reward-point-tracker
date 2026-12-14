@@ -141,7 +141,7 @@ export default function SchoolEventsWidget() {
               : !events.length ? <p className="text-muted-foreground">No school events in this period.</p>
               : groupSchoolEvents(events).map(([date, dayEvents]) => (
                 <Card key={date} className="overflow-hidden">
-                  <CardHeader className="border-b bg-muted/30 px-4 py-3"><CardTitle className="text-base leading-snug">{formatSchoolDate(date)}</CardTitle></CardHeader>
+                  <CardHeader className="border-b bg-soft-primary px-4 py-3"><CardTitle className="text-base leading-snug">{formatSchoolDate(date)}</CardTitle></CardHeader>
                   <CardContent className="divide-y p-0">
                     {dayEvents.map((event) => (
                       <SchoolEventItem
