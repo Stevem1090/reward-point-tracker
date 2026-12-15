@@ -223,14 +223,16 @@ async function sendTaskReminders(admin: Admin) {
     let recipients: string[];
     if (task.is_private) {
       recipients = [task.owner_id];
-    } else if (task.assigned_to) {
-      recipients = [task.assigned_to as string];
     } else {
       if (!familyCache.has(task.family_id)) {
         const { data } = await admin.from("family_members").select("user_id").eq("family_id", task.family_id);
         familyCache.set(task.family_id, (data ?? []).map((r: { user_id: string }) => r.user_id));
       }
-      recipients = familyCache.get(task.family_id)!;
+      const members = familyCache.get(task.family_id)!;
+      // A removed assignee no longer receives the task; fall back to the current family.
+      recipients = task.assigned_to && members.includes(task.assigned_to as string)
+        ? [task.assigned_to as string]
+        : members;
     }
     if (recipients.length) {
       await sendToUsers(
@@ -261,10 +263,12 @@ async function sendAssignmentNotice(admin: Admin, req: Request, taskId: string) 
 
   const { data: task } = await admin
     .from("tasks")
-    .select("id, title, notes, due_at, assigned_to, family_id")
+    .select("id, title, notes, due_at, assigned_to, family_id, owner_id, is_private")
     .eq("id", taskId)
     .maybeSingle();
   if (!task?.assigned_to || task.assigned_to === assignerId) return { sent: 0, reason: "nobody to notify" };
+  // Only the task's creator may announce an assignment, and private tasks are never announced.
+  if (task.owner_id !== assignerId || task.is_private) return { sent: 0, reason: "not allowed" };
 
   const { data: membership } = await admin
     .from("family_members")
