@@ -88,6 +88,15 @@ public class FamilyHubPlugin extends Plugin {
         r.put("batteryUnrestricted", pm.isIgnoringBatteryOptimizations(ctx.getPackageName()));
         r.put("exactAlarms", Notifier.canExact(ctx));
         r.put("manufacturer", Build.MANUFACTURER);
+        // Lets the server avoid a notification category this build does not have.
+        JSArray channels = new JSArray();
+        if (Build.VERSION.SDK_INT >= 26) {
+            Notifier.ensureChannels(ctx);
+            for (android.app.NotificationChannel c : ctx.getSystemService(android.app.NotificationManager.class).getNotificationChannels()) {
+                channels.put(c.getId());
+            }
+        }
+        r.put("channels", channels);
         call.resolve(r);
     }
 

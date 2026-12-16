@@ -7,8 +7,11 @@ const TOKEN_KEY = 'native-push-token';
 async function save(token: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user || !token) return false;
+  // Older app builds do not report their notification categories; null tells the server to play safe.
+  const status = await FamilyHub.getStatus().catch(() => null);
+  const channels = Array.isArray(status?.channels) ? status.channels : null;
   const { error } = await supabase.from('push_tokens').upsert(
-    { user_id: user.id, token, platform: 'android', user_agent: navigator.userAgent, last_seen_at: new Date().toISOString() },
+    { user_id: user.id, token, platform: 'android', user_agent: navigator.userAgent, last_seen_at: new Date().toISOString(), channels },
     { onConflict: 'user_id,token' }
   );
   if (error) throw error;

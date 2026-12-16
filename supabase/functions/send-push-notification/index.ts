@@ -5,6 +5,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createTaskActionToken } from "../_shared/taskActionToken.ts";
 import { getCaller } from "../_shared/auth.ts";
+import { androidChannelFor } from "../_shared/schoolDigest.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -81,7 +82,7 @@ async function pruneDead(admin: Admin, stale: string[]) {
 }
 
 async function sendToUsers(admin: Admin, userIds: string[], title: string, body: string, url = "/", taskAction?: TaskAction, kind: NotifKind = "test", itemId?: string, dueAt?: string | null) {
-  const { data: tokens, error } = await admin.from("push_tokens").select("id, token, platform, user_id").in("user_id", userIds);
+  const { data: tokens, error } = await admin.from("push_tokens").select("id, token, platform, user_id, channels").in("user_id", userIds);
   if (error) throw error;
 
   const topic = topicFor(kind, itemId);
@@ -105,7 +106,7 @@ async function sendToUsers(admin: Admin, userIds: string[], title: string, body:
       data: {
         type: "notify",
         kind,
-        channel: ANDROID_CHANNEL[kind],
+        channel: androidChannelFor(ANDROID_CHANNEL[kind], t.channels),
         title,
         body: body ?? "",
         url,

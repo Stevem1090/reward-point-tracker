@@ -8,6 +8,8 @@ export type NativeStatus = {
   batteryUnrestricted: boolean;
   exactAlarms: boolean;
   manufacturer: string;
+  /** Notification categories the installed app has; missing on older builds. */
+  channels?: string[];
 };
 
 import type { BackupReminder } from './backupRules';

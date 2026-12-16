@@ -76,3 +76,15 @@ export function parseDigestActions(value: unknown): DigestAction[] {
     }];
   });
 }
+
+export type DigestSection = { heading: string; points: string[] };
+
+/** Topic sections saved with a digest; older digests have none and show their paragraph instead. */
+export function parseDigestSections(value: unknown): DigestSection[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object' || typeof item.heading !== 'string' || !Array.isArray(item.points)) return [];
+    const points = item.points.filter((point: unknown): point is string => typeof point === 'string' && point.trim().length > 0);
+    return item.heading.trim() && points.length ? [{ heading: item.heading.trim(), points }] : [];
+  });
+}

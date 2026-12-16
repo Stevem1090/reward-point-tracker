@@ -435,6 +435,7 @@ export type Database = {
           family_id: string
           id: string
           notified_at: string | null
+          sections: Json | null
           source_count: number
           summary_text: string
           updated_at: string
@@ -447,6 +448,7 @@ export type Database = {
           family_id: string
           id?: string
           notified_at?: string | null
+          sections?: Json | null
           source_count?: number
           summary_text: string
           updated_at?: string
@@ -458,6 +460,7 @@ export type Database = {
           family_id?: string
           id?: string
           notified_at?: string | null
+          sections?: Json | null
           source_count?: number
           summary_text?: string
           updated_at?: string
@@ -1494,6 +1497,7 @@ export type Database = {
       }
       push_tokens: {
         Row: {
+          channels: string[] | null
           created_at: string
           id: string
           last_seen_at: string
@@ -1504,6 +1508,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          channels?: string[] | null
           created_at?: string
           id?: string
           last_seen_at?: string
@@ -1513,6 +1518,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          channels?: string[] | null
           created_at?: string
           id?: string
           last_seen_at?: string
