@@ -16,6 +16,9 @@
 - [ ] Open an Outlook app link on a physical phone and observe a real rescheduled school email — requires a phone with Outlook installed and a real correction email
 - [x] Simplify school settings to shared AI instructions, email-only account status, scanning controls, and disconnect; test and deploy the scanner
 - [x] Show each authorised Outlook/Gmail address and clarify that Enable account includes the mailbox without automatically starting scans
+- [x] Lay the daily digest out as headed topic sections with bullets, shorten the notification text, and rewrite the 14–15 Dec digests
+- [x] Send school summaries through the task reminder category until a phone reports it has the school category
+- [ ] Confirm the 6pm school summary arrives on a phone — needs tonight's scheduled run and the user's phone
 
 ## Meal suggestions and half-star reviews
 - [x] Preserve all existing dinners as context during partial regeneration and reject duplicates

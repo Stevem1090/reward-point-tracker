@@ -21,3 +21,4 @@
 
 - Partial meal generation reads all retained dinners (including pending) through the family-scoped client and validates generated names against recent/current/rejected meals before saving, retrying once on conflict. Why: avoid isolated-day duplicates without overwriting a good draft.
 - Meal reviews use numeric half-star steps end-to-end with Letterboxd tap/scrub helpers and optimistic React Query cache updates on auto-save. Why: preserve fractional feedback and lock in stars without flicker.
+- Daily digests store a short `summary_text` headline (push body) plus `sections` JSON for the page; rules live in `_shared/schoolDigest.ts`. Android tokens record `push_tokens.channels` from the app's `getStatus`, and a channel newer than the first APK is used only when reported (else `task_reminders`). Why: Android silently drops notifications for channels the installed build lacks.
