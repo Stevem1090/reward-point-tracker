@@ -1,6 +1,8 @@
 import {
   AccountBreakdown,
   Bill,
+  BillFrequency,
+  BillOverride,
   Income,
   MonthlyBillCalculation,
   PayPeriodSummary,
@@ -9,6 +11,22 @@ import {
 
 // Hardcoded pay day (27th of each month)
 const PAY_DAY = 27;
+
+/** Pay period key "YYYY-MM" for a display month (0-based month). */
+export const payPeriodKey = (displayYear: number, displayMonth: number): string => {
+  const d = new Date(displayYear, displayMonth, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
+// One-month changes only make sense for bills that repeat every pay period
+const OVERRIDABLE: BillFrequency[] = ['daily', 'weekly', 'monthly', 'custom'];
+export const supportsMonthOverride = (frequency: BillFrequency): boolean =>
+  OVERRIDABLE.includes(frequency);
+
+export const findBillOverride = (bill: Bill, periodKey?: string): BillOverride | undefined =>
+  periodKey && supportsMonthOverride(bill.frequency)
+    ? (bill.overrides || []).find((o) => o.pay_period === periodKey)
+    : undefined;
 
 // Helper to get payment day with default
 export const getPaymentDay = (bill: Bill): number => {
@@ -179,7 +197,8 @@ export const calculateMonthlyPaymentsInPeriod = (
 export const calculateBillTotalForPayPeriod = (
   bill: Bill,
   startDate: Date,
-  endDate: Date
+  endDate: Date,
+  periodKey?: string
 ): MonthlyBillCalculation => {
   let paymentCount = 0;
   let totalAmount = 0;
@@ -237,6 +256,19 @@ export const calculateBillTotalForPayPeriod = (
         totalAmount = bill.amount;
       }
       break;
+  }
+
+  // A one-month change replaces the whole total for this pay period
+  const override = findBillOverride(bill, periodKey);
+  if (override) {
+    return {
+      bill,
+      paymentCount,
+      individualAmount: bill.amount,
+      totalAmount: Number(override.amount),
+      override,
+      standardTotalAmount: totalAmount,
+    };
   }
 
   return {
@@ -344,8 +376,9 @@ export const calculatePayPeriodTotal = (
   const { startDate, endDate } = getPayPeriodRange(displayYear, displayMonth);
   const activeBills = bills.filter((bill) => bill.active);
   
+  const periodKey = payPeriodKey(displayYear, displayMonth);
   const calculations = activeBills.map((bill) =>
-    calculateBillTotalForPayPeriod(bill, startDate, endDate)
+    calculateBillTotalForPayPeriod(bill, startDate, endDate, periodKey)
   );
   
   const grandTotal = calculations.reduce((sum, calc) => sum + calc.totalAmount, 0);

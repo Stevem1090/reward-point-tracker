@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Checkbox } from '@/components/ui/checkbox';
 import { X } from 'lucide-react';
+import { supportsMonthOverride } from '@/utils/billCalculations';
+import { BillOverrides } from './BillOverrides';
 
 interface BillFormProps {
   bill?: Bill;
@@ -292,6 +294,8 @@ export const BillForm = ({ bill, onSubmit, onCancel }: BillFormProps) => {
               After this date the bill is no longer counted in monthly totals
             </p>
           </div>
+
+          {bill && supportsMonthOverride(formData.frequency) && <BillOverrides bill={bill} />}
 
           <div className="flex gap-2">
 

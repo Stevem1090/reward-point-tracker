@@ -20,6 +20,11 @@
 - [x] Send school summaries through the task reminder category until a phone reports it has the school category
 - [ ] Confirm the 6pm school summary arrives on a phone — needs tonight's scheduled run and the user's phone
 
+## Bill one-month changes
+- [x] Store one change per bill per pay period and apply it to summary totals, exports and advice
+- [x] Add, plan ahead and remove changes from inside the bill's edit screen
+- [ ] Confirm whether the changed amount means the month total or each payment — waiting for the user's answer
+
 ## Meal suggestions and half-star reviews
 - [x] Preserve all existing dinners as context during partial regeneration and reject duplicates
 - [x] Encourage fitting fresh ideas and unrated recipe rotation while keeping recency and variety

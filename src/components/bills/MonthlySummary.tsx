@@ -186,7 +186,14 @@ export const MonthlySummary = () => {
                             >
                               <div className="flex-1 min-w-0">
                                 <p className="font-medium break-words">{calc.bill.name}</p>
-                                {calc.paymentCount > 1 && (
+                                {calc.override && (
+                                  <p className="text-xs text-primary">
+                                    Changed for this month · usually £
+                                    {(calc.standardTotalAmount ?? 0).toFixed(2)}
+                                    {calc.override.note ? ` · ${calc.override.note}` : ''}
+                                  </p>
+                                )}
+                                {!calc.override && calc.paymentCount > 1 && (
                                   <p className="text-xs text-muted-foreground">
                                     {calc.paymentCount} payments × £
                                     {calc.individualAmount.toFixed(2)}
@@ -195,7 +202,7 @@ export const MonthlySummary = () => {
                               </div>
                               <div className="text-right shrink-0">
                                 <p className="font-semibold">£{calc.totalAmount.toFixed(2)}</p>
-                                {calc.paymentCount === 0 && (
+                                {!calc.override && calc.paymentCount === 0 && (
                                   <p className="text-xs text-muted-foreground">
                                     Not due this period
                                   </p>

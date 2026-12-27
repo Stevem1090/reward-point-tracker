@@ -15,13 +15,14 @@ export const useBills = () => {
         .select(`
           *,
           bill_type:bill_types(*),
-          account:bill_accounts(*)
+          account:bill_accounts(*),
+          overrides:bill_overrides(*)
         `)
         .order('name');
 
 
       if (error) throw error;
-      setBills((data as Bill[]) || []);
+      setBills((data as unknown as Bill[]) || []);
     } catch (error) {
       console.error('Error fetching bills:', error);
       toast.error('Failed to load bills');

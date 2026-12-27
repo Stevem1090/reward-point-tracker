@@ -33,6 +33,16 @@ export interface Income {
   updated_at: string;
 }
 
+export interface BillOverride {
+  id: string;
+  bill_id: string;
+  /** Pay period key "YYYY-MM", named after the month the period ends in. */
+  pay_period: string;
+  /** What the bill costs in total for that pay period. */
+  amount: number;
+  note?: string | null;
+}
+
 export interface Bill {
   id: string;
   name: string;
@@ -50,9 +60,10 @@ export interface Bill {
   updated_at: string;
   bill_type?: BillType;
   account?: BillAccount | null;
+  overrides?: BillOverride[] | null;
 }
 
-export type BillInput = Omit<Bill, 'id' | 'created_at' | 'updated_at' | 'bill_type' | 'account'>;
+export type BillInput = Omit<Bill, 'id' | 'created_at' | 'updated_at' | 'bill_type' | 'account' | 'overrides'>;
 
 export interface MonthlyBillCalculation {
   bill: Bill;
@@ -60,6 +71,10 @@ export interface MonthlyBillCalculation {
   individualAmount: number;
   totalAmount: number;
   effectiveDate?: Date;
+  /** Set when a one-month change replaces the usual total for this period. */
+  override?: BillOverride;
+  /** What the period would have cost without the change. */
+  standardTotalAmount?: number;
 }
 
 export interface TypeBreakdown {

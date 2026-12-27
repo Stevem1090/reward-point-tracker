@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bill, BillInput } from '@/types/bill';
-import { isBillExpiredNow } from '@/utils/billCalculations';
+import { isBillExpiredNow, supportsMonthOverride } from '@/utils/billCalculations';
+import { currentPayPeriodKey } from '@/utils/committedSpending';
 
 import { useBills } from '@/hooks/useBills';
 import { Button } from '@/components/ui/button';
@@ -22,8 +23,9 @@ import {
 } from '@/components/ui/alert-dialog';
 
 export const BillList = () => {
-  const { bills, loading, createBill, updateBill, deleteBill, toggleBillActive } =
+  const { bills, loading, createBill, updateBill, deleteBill, toggleBillActive, refetch } =
     useBills();
+  const currentPeriod = currentPayPeriodKey();
   const [editingBill, setEditingBill] = useState<Bill | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -109,6 +111,7 @@ export const BillList = () => {
         onCancel={() => {
           setIsAdding(false);
           setEditingBill(null);
+          refetch();
         }}
       />
     );
@@ -206,6 +209,12 @@ export const BillList = () => {
                         {bill.account.name}
                       </Badge>
                     )}
+                    {supportsMonthOverride(bill.frequency) &&
+                      (bill.overrides || []).some((o) => o.pay_period >= currentPeriod) && (
+                        <Badge variant="outline" className="text-[10px] md:text-xs border-primary text-primary">
+                          Month change planned
+                        </Badge>
+                      )}
                     {isBillExpiredNow(bill) && (
                       <Badge variant="secondary" className="text-[10px] md:text-xs">
                         Expired

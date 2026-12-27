@@ -90,6 +90,45 @@ export type Database = {
           },
         ]
       }
+      bill_overrides: {
+        Row: {
+          amount: number
+          bill_id: string
+          created_at: string
+          id: string
+          note: string | null
+          pay_period: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          bill_id: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          pay_period: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          bill_id?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          pay_period?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_overrides_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bill_types: {
         Row: {
           color: string | null

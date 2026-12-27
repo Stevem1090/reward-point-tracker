@@ -86,6 +86,13 @@ export const buildFinancialSnapshot = (
             unitAmount: Number(calc.individualAmount),
             paymentsThisPeriod: calc.paymentCount,
             totalThisPeriod: Number(calc.totalAmount.toFixed(2)),
+            ...(calc.override
+              ? {
+                  oneMonthChange: true,
+                  usualTotal: Number((calc.standardTotalAmount ?? 0).toFixed(2)),
+                  changeNote: calc.override.note || undefined,
+                }
+              : {}),
           })),
         })),
       })),
