@@ -39,3 +39,6 @@ verify_jwt = false
 
 [functions.send-daily-school-digest]
 verify_jwt = false
+
+[functions.send-annual-reminders]
+verify_jwt = false

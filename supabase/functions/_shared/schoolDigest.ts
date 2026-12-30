@@ -51,6 +51,6 @@ export function digestPushBody(headline: string, actionCount: number): string {
  * when the phone has reported it; otherwise the summary goes out as a task reminder.
  */
 export function androidChannelFor(wanted: string, reported: unknown): string {
-  if (wanted !== 'school_digest') return wanted;
+  if (wanted !== 'school_digest' && wanted !== 'annual_dates') return wanted;
   return Array.isArray(reported) && reported.includes(wanted) ? wanted : 'task_reminders';
 }

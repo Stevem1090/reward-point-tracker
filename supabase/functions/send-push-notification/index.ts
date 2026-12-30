@@ -2,7 +2,7 @@
 // Modes:
 //  - { userIds, title, body, url? }  -> send to those users' devices (used by reminders / freezer alerts / test button)
 //  - { kind: "tasks" }               -> send due task reminders (called every minute by cron)
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { createTaskActionToken } from "../_shared/taskActionToken.ts";
 import { getCaller } from "../_shared/auth.ts";
 import { androidChannelFor } from "../_shared/schoolDigest.ts";
@@ -26,6 +26,7 @@ const TTL_SECONDS = {
   taskReminder: 14400, // 4 hours
   assignment: 86400,   // 24 hours
   freezer: 86400,      // 24 hours
+  annualDates: 86400, // 24 hours
   schoolDigest: 86400, // 24 hours
   test: 300,           // 5 minutes
 } as const;
@@ -35,7 +36,7 @@ type NotifKind = keyof typeof TTL_SECONDS;
 // item UUID's 16 raw bytes (22 chars, no padding) = 26 chars, within the 32-char limit.
 function topicFor(kind: NotifKind, itemId?: string): string | undefined {
   if (kind === "test" || !itemId) return undefined; // test pushes: unique each time, no topic/tag
-  const prefix = { taskReminder: "rem_", assignment: "asg_", freezer: "frz_", schoolDigest: "sch_" }[kind];
+  const prefix = { taskReminder: "rem_", assignment: "asg_", freezer: "frz_", schoolDigest: "sch_", annualDates: "ann_" }[kind];
   const hex = itemId.replace(/-/g, "");
   if (!/^[0-9a-fA-F]{32}$/.test(hex)) return undefined;
   const bytes = new Uint8Array(16);
@@ -44,7 +45,7 @@ function topicFor(kind: NotifKind, itemId?: string): string | undefined {
   return `${prefix}${b64}`;
 }
 
-type Admin = ReturnType<typeof createClient>;
+type Admin = SupabaseClient;
 
 type TaskAction = { taskId: string; secret: string };
 
@@ -53,6 +54,7 @@ const ANDROID_CHANNEL: Record<NotifKind, string> = {
   assignment: "assigned_tasks",
   freezer: "freezer_alerts",
   schoolDigest: "school_digest",
+  annualDates: "annual_dates",
   test: "test",
 };
 
@@ -371,6 +373,16 @@ Deno.serve(async (req) => {
     }
     const targets = userIds.filter((u: unknown): u is string => typeof u === "string" && /^[0-9a-f-]{36}$/i.test(u)).slice(0, 50);
     if (targets.length === 0) return json({ error: "Provide valid userIds" }, 400);
+    if (payload?.kind === "annual-dates") {
+      const { data: batch } = await admin.from("annual_reminder_batches").select("family_id,task_id").eq("id", payload.itemId ?? "").maybeSingle();
+      if (!batch) return json({ error: "Reminder batch not found" }, 400);
+      const { data: members } = await admin.from("family_members").select("user_id").eq("family_id", batch.family_id).in("user_id", targets);
+      const { data: prefs } = await admin.from("personal_dashboard_settings").select("user_id,annual_notifications").in("user_id", targets);
+      const allowed = targets.filter(id => members?.some(m => m.user_id === id) && !prefs?.some(p => p.user_id === id && !p.annual_notifications));
+      const secret = Deno.env.get("TASK_ACTION_SIGNING_SECRET");
+      if (batch.task_id && !secret) throw new Error("Task actions are not configured");
+      return json(await sendToUsers(admin, allowed, title, body, url, batch.task_id ? { taskId: batch.task_id, secret: secret! } : undefined, "annualDates", payload.itemId));
+    }
     const kind: NotifKind = payload?.kind === "freezer" ? "freezer" : payload?.kind === "school-digest" ? "schoolDigest" : "test";
     const itemId = typeof payload?.itemId === "string" ? payload.itemId : undefined;
     return json(await sendToUsers(admin, targets, title, body, url, undefined, kind, itemId));

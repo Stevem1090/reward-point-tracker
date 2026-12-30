@@ -17,6 +17,7 @@ import ChoresPage from "./pages/ChoresPage";
 import SlimmingWorldPage from "./pages/SlimmingWorldPage";
 import TasksPage from "./pages/TasksPage";
 import DashboardPage from "./pages/DashboardPage";
+import AnnualDatesPage from "./pages/AnnualDatesPage";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
@@ -68,6 +69,7 @@ const App = () => {
                     <Route path="/lists" element={<ListsPage />} />
                     <Route path="/reminders" element={<RemindersPage />} />
                     <Route path="/tasks" element={<TasksPage />} />
+                    <Route path="/annual-dates" element={<AnnualDatesPage />} />
                     <Route path="/bills" element={<BillsPage />} />
                     <Route path="/meals" element={<MealPlanningPage />} />
                     <Route path="/chores" element={<ChoresPage />} />

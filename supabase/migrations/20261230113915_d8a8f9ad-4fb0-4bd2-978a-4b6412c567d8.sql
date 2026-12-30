@@ -1,0 +1,1 @@
+CREATE POLICY "Service manages annual delivery" ON public.annual_reminder_deliveries FOR ALL TO service_role USING(true) WITH CHECK(true); ALTER POLICY "Own dashboard preferences" ON public.personal_dashboard_settings USING(user_id=(SELECT auth.uid())) WITH CHECK(user_id=(SELECT auth.uid()));

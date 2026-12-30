@@ -14,6 +14,139 @@ export type Database = {
   }
   public: {
     Tables: {
+      annual_events: {
+        Row: {
+          created_at: string
+          day: number
+          details: string
+          family_id: string
+          id: string
+          kind: string
+          month: number
+          name: string
+          send_card: boolean
+          updated_at: string
+          year: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          day: number
+          details?: string
+          family_id?: string
+          id?: string
+          kind: string
+          month: number
+          name: string
+          send_card?: boolean
+          updated_at?: string
+          year?: number | null
+        }
+        Update: {
+          created_at?: string
+          day?: number
+          details?: string
+          family_id?: string
+          id?: string
+          kind?: string
+          month?: number
+          name?: string
+          send_card?: boolean
+          updated_at?: string
+          year?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "annual_events_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      annual_reminder_batches: {
+        Row: {
+          body: string
+          created_at: string
+          event_date: string
+          family_id: string
+          id: string
+          kind: string
+          task_id: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          event_date: string
+          family_id: string
+          id?: string
+          kind: string
+          task_id?: string | null
+          title: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          event_date?: string
+          family_id?: string
+          id?: string
+          kind?: string
+          task_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "annual_reminder_batches_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "annual_reminder_batches_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      annual_reminder_deliveries: {
+        Row: {
+          batch_id: string
+          created_at: string
+          lease_until: string | null
+          sent_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          created_at?: string
+          lease_until?: string | null
+          sent_at?: string | null
+          user_id: string
+        }
+        Update: {
+          batch_id?: string
+          created_at?: string
+          lease_until?: string | null
+          sent_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "annual_reminder_deliveries_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "annual_reminder_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       auto_email_settings: {
         Row: {
           auto_send_enabled: boolean
@@ -1463,6 +1596,34 @@ export type Database = {
           },
         ]
       }
+      personal_dashboard_settings: {
+        Row: {
+          annual_notifications: boolean
+          created_at: string
+          hidden_tiles: NonNullable<Json>
+          tile_order: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          annual_notifications?: boolean
+          created_at?: string
+          hidden_tiles?: NonNullable<Json>
+          tile_order?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          annual_notifications?: boolean
+          created_at?: string
+          hidden_tiles?: NonNullable<Json>
+          tile_order?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       point_entries: {
         Row: {
           category_id: string
@@ -2415,6 +2576,31 @@ export type Database = {
         Args: { _action: string }
         Returns: string
       }
+      create_annual_reminder_batch: {
+        Args: {
+          _body: string
+          _date: string
+          _family: string
+          _kind: string
+          _title: string
+        }
+        Returns: {
+          body: string
+          created_at: string
+          event_date: string
+          family_id: string
+          id: string
+          kind: string
+          task_id: string | null
+          title: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "annual_reminder_batches"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_family_invite: { Args: { _email: string }; Returns: string }
       current_family_id: { Args: Record<PropertyKey, never>; Returns: string }
       debug_test_push_notification: {
@@ -2440,6 +2626,10 @@ export type Database = {
       leave_family: { Args: Record<PropertyKey, never>; Returns: undefined }
       remove_family_member: { Args: { _user: string }; Returns: undefined }
       roll_recurring_tasks: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      run_annual_reminders: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }

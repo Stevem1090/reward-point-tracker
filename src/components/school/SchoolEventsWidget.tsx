@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronDown, Trash2 } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useSchoolEvents, useSchoolFamily, useSchoolMutations, type SchoolAction, type SchoolEvent } from '@/hooks/useSchoolEvents';
 import { formatSchoolDate, formatSchoolTime, groupSchoolEvents, schoolEventWindow } from '@/utils/schoolEvents';
 import SchoolActionButton from './SchoolActionButton';
@@ -103,6 +102,7 @@ function SchoolEventItem({ event, actions, onDelete }: { event: SchoolEvent; act
 
 export default function SchoolEventsWidget() {
   const [now, setNow] = useState(() => new Date());
+  const [expanded, setExpanded] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const family = useSchoolFamily();
   const window = schoolEventWindow(now);
@@ -121,19 +121,12 @@ export default function SchoolEventsWidget() {
 
   return (
     <>
-      <Sheet>
-        <SheetTrigger asChild>
-          <button type="button" className="group flex h-[154px] min-w-0 flex-col overflow-hidden rounded-lg border bg-card p-4 text-left text-card-foreground shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5">
-            <span className="mb-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-soft-blue"><CalendarDays className="h-6 w-6 text-kid-blue" /></span>
-            <span className="flex items-center justify-between gap-1"><span className="whitespace-nowrap text-base font-bold">School today</span><ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" /></span>
-            <span className="mt-1 whitespace-nowrap text-xs text-muted-foreground">{today.length} event{today.length === 1 ? '' : 's'} · {todayActions.length} action{todayActions.length === 1 ? '' : 's'}</span>
-            <span className="mt-1 min-h-0 flex-1 overflow-hidden text-xs leading-4 text-muted-foreground">
-              {failed ? 'Could not load events. Open to retry.' : loading ? 'Loading…' : !today.length ? 'No school events today.' : today.slice(0, 1).map((event) => <span key={event.id} className="block truncate">{event.title}</span>)}
-            </span>
-          </button>
-        </SheetTrigger>
-        <SheetContent side="bottom" className={`flex h-[90dvh] flex-col overflow-hidden p-4 sm:p-6 ${modalClass}`}>
-          <SheetHeader className="shrink-0 pr-10 text-left"><SheetTitle>School events</SheetTitle><SheetDescription>Today through {formatSchoolDate(window.endDate)} · swipe an event left to delete</SheetDescription></SheetHeader>
+      <Collapsible open={expanded} onOpenChange={setExpanded} className="min-w-0 rounded-lg border bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex items-center gap-3"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-soft-blue"><CalendarDays className="h-6 w-6 text-kid-blue" /></span><div><h3 className="text-base font-bold">School events</h3><p className="text-xs text-muted-foreground">Today · {today.length} event{today.length === 1 ? '' : 's'} · {todayActions.length} action{todayActions.length === 1 ? '' : 's'}</p></div></div>
+        <div className="mt-3 text-sm text-muted-foreground">{failed ? 'Could not load school events.' : loading ? 'Loading…' : !today.length ? 'No school events today.' : today.slice(0,2).map(event=><p key={event.id} className="truncate">{event.title}</p>)}</div>
+        <CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-medium text-primary">{expanded ? 'Show less school events' : `Show school events · ${events.length} upcoming`}<ChevronDown className={`h-4 w-4 ${expanded?'rotate-180':''}`} /></CollapsibleTrigger>
+        <CollapsibleContent>
+          <p className="mb-3 text-xs text-muted-foreground">Today through {formatSchoolDate(window.endDate)} · swipe an event left to delete</p>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pb-6">
             <Button asChild variant="outline" className="min-h-11"><Link to="/school-digest">Daily school digest</Link></Button>
             {failed ? <div role="alert"><p>Could not load school events.</p><Button className="mt-2 min-h-11" variant="outline" onClick={() => { void family.refetch(); void query.refetch(); }}>Retry</Button></div>
@@ -155,8 +148,8 @@ export default function SchoolEventsWidget() {
                 </Card>
               ))}
           </div>
-        </SheetContent>
-      </Sheet>
+        </CollapsibleContent>
+      </Collapsible>
 
       <AlertDialog open={!!deleteId} onOpenChange={(open) => { if (!open && !remove.isPending) setDeleteId(null); }}>
         <AlertDialogContent className="w-[calc(100%-2rem)]"><AlertDialogHeader><AlertDialogTitle>Delete this school event?</AlertDialogTitle><AlertDialogDescription>This removes it for everyone in your family and stops it being captured again from the same email.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter>

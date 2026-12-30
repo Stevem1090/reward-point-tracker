@@ -63,3 +63,10 @@
 - [ ] Tone approval — waiting for user review of the five comparisons; original photos and authenticated review flow are unavailable in this external project
 - [x] Phase 1 update: short descriptions, notes per item, condition rules + reason, suggested price + pricing rules, price confirmation gate
 - [x] Phase 2 batch flow (Add item, background analysis max 2, batch list, Run batch with dry run, docked runner, pause/stop, 30s pause, keep-awake, stop on unknown/login/captcha, local persistence + resume, summary, 25-item cap, "Accept all suggested prices")
+
+## Annual dates and editable dashboard
+- [ ] Store family annual dates, personal dashboard layouts/preferences and idempotent reminder batches
+- [ ] Add annual-date editing, ages, filters and personal notification switch
+- [ ] Add wide expandable school/annual tiles and dashboard reorder/hide/restore edit mode
+- [ ] Build grouped card tasks, secure notification actions and scheduled morning reminders
+- [ ] Test date rules, reminder grouping, dashboard saves and mobile layout; deploy and schedule

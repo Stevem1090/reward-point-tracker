@@ -12,6 +12,7 @@ import {
 import { isNativeApp } from '@/lib/native/platform';
 import AndroidHealthCard from '@/components/AndroidHealthCard';
 import SchoolDigestNotificationSetting from '@/components/school/SchoolDigestNotificationSetting';
+import AnnualNotificationSetting from '@/components/annual/AnnualNotificationSetting';
 
 export const InstallAppCard: React.FC = () => {
   if (isStandalone() || isNativeApp()) return null;
@@ -123,6 +124,7 @@ const NotificationSettings: React.FC<{ user?: unknown }> = () => {
             </Button>
           )}
           <SchoolDigestNotificationSetting />
+          <AnnualNotificationSetting />
         </CardContent>
       </Card>
       <AndroidHealthCard />
