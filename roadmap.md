@@ -72,3 +72,8 @@
 - [x] Test date rules, reminder grouping, dashboard saves and mobile layout; deploy and schedule
 
 - [ ] Confirm annual reminders and Mark done arrive on a physical phone — requires an upcoming family date and notification-enabled phone; the new Android category needs the next APK.
+
+## Optional dashboard photo tiles
+- [x] Move edit to a compact title pencil and add private, opt-in photo tiles with reorder/hide/delete
+- [x] Test photo saving, cancellation, reload and mobile/desktop layout using sample accounts and storage responses; all 85 regression tests pass
+- [ ] Verify a real signed-in photo upload — this external Supabase project cannot provide a preview session

@@ -106,6 +106,7 @@ export function useDashboardSettings() {
       tile_order?: string[];
       hidden_tiles?: string[];
       annual_notifications?: boolean;
+      image_tiles?: import('@/utils/dashboardPhotos').DashboardPhoto[];
     }) => {
       if (!user) throw new Error("Sign in first");
       const { error } = await supabase

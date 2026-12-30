@@ -1,0 +1,4 @@
+ALTER TABLE public.personal_dashboard_settings ADD COLUMN image_tiles jsonb NOT NULL DEFAULT '[]'::jsonb;
+CREATE POLICY "Own dashboard photo read" ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'dashboard-images' AND (storage.foldername(name))[1] = (SELECT auth.uid()::text));
+CREATE POLICY "Own dashboard photo upload" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'dashboard-images' AND (storage.foldername(name))[1] = (SELECT auth.uid()::text));
+CREATE POLICY "Own dashboard photo delete" ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'dashboard-images' AND (storage.foldername(name))[1] = (SELECT auth.uid()::text));

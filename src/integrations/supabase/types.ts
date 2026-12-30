@@ -1601,6 +1601,7 @@ export type Database = {
           annual_notifications: boolean
           created_at: string
           hidden_tiles: NonNullable<Json>
+          image_tiles: NonNullable<Json>
           tile_order: NonNullable<Json>
           updated_at: string
           user_id: string
@@ -1610,6 +1611,7 @@ export type Database = {
           annual_notifications?: boolean
           created_at?: string
           hidden_tiles?: NonNullable<Json>
+          image_tiles?: NonNullable<Json>
           tile_order?: NonNullable<Json>
           updated_at?: string
           user_id: string
@@ -1618,6 +1620,7 @@ export type Database = {
           annual_notifications?: boolean
           created_at?: string
           hidden_tiles?: NonNullable<Json>
+          image_tiles?: NonNullable<Json>
           tile_order?: NonNullable<Json>
           updated_at?: string
           user_id?: string

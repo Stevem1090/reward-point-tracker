@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import {
   ArrowRight,
   Pencil,
@@ -6,6 +6,8 @@ import {
   EyeOff,
   ArrowUp,
   ArrowDown,
+  ImagePlus,
+  Trash2,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -32,6 +34,12 @@ import SchoolEventsWidget from "@/components/school/SchoolEventsWidget";
 import AnnualDatesTile from "@/components/annual/AnnualDatesTile";
 import { useDashboardSettings } from "@/hooks/useAnnualDates";
 import { normaliseLayout } from "../../supabase/functions/_shared/annualDates";
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { optimizeImage } from '@/utils/imageOptimization';
+import { dashboardPhotos, validateDashboardPhoto, type DashboardPhoto } from '@/utils/dashboardPhotos';
+import DashboardPhotoTile from '@/components/annual/DashboardPhotoTile';
 const tiles = [
   { id: "school", name: "School events" },
   ...appSections.map((s) => ({ id: s.path, name: s.shortName })),
@@ -44,6 +52,9 @@ function EditTile({
   last,
   hide,
   move,
+  photo,
+  preview,
+  remove,
 }: {
   id: string;
   name: string;
@@ -51,6 +62,9 @@ function EditTile({
   last: boolean;
   hide: () => void;
   move: (n: number) => void;
+  photo?: DashboardPhoto;
+  preview?: string;
+  remove?: () => void;
 }) {
   const {
     attributes,
@@ -70,6 +84,7 @@ function EditTile({
         (id === "school" || id === "/annual-dates") && "col-span-2",
       )}
     >
+      {photo && <div className="mb-3"><DashboardPhotoTile photo={photo} preview={preview} /></div>}
       <div className="flex items-center gap-2">
         <button
           {...attributes}
@@ -111,13 +126,29 @@ function EditTile({
           <EyeOff className="mr-2 h-4 w-4" />
           Hide
         </Button>
+        {remove && <Button variant="outline" size="icon" className="h-11 w-11 text-destructive" aria-label={`Delete ${name}`} onClick={remove}><Trash2 className="h-4 w-4" /></Button>}
       </div>
     </div>
   );
 }
 export default function DashboardPage() {
   const { query, save } = useDashboardSettings();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const pending = useRef(new Map<string, { blob: Blob; preview: string }>());
   const [editing, setEditing] = useState(false);
+  const [photos, setPhotos] = useState<DashboardPhoto[]>([]);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const savedPhotos = dashboardPhotos(query.data?.image_tiles);
+  const currentPhotos = editing ? photos : savedPhotos;
+  const allTiles = [...tiles, ...currentPhotos.map(p => ({ id: p.id, name: p.name }))];
+  const allIds = allTiles.map(t => t.id);
+  const clearPending = () => {
+    pending.current.forEach(p => URL.revokeObjectURL(p.preview));
+    pending.current.clear();
+  };
+  useEffect(() => () => clearPending(), []);
   const [order, setOrder] = useState<string[]>(ids);
   const [hidden, setHidden] = useState<string[]>([]);
   const sensors = useSensors(
@@ -129,7 +160,7 @@ export default function DashboardPage() {
   const layout = normaliseLayout(
     query.data?.tile_order,
     query.data?.hidden_tiles,
-    ids,
+    allIds,
   );
   const visible = (editing ? order : layout.order).filter(
     (id) => !(editing ? hidden : layout.hidden).includes(id),
@@ -151,6 +182,56 @@ export default function DashboardPage() {
         ),
       );
   };
+  const removePhoto = (id: string) => {
+    setPhotos(photos.filter(p => p.id !== id));
+    setOrder(order.filter(x => x !== id));
+    setHidden(hidden.filter(x => x !== id));
+    const draft = pending.current.get(id);
+    if (draft) URL.revokeObjectURL(draft.preview);
+    pending.current.delete(id);
+  };
+  const addPhoto = async (file: File) => {
+    setPhotoBusy(true);
+    try {
+      if (!user) throw new Error('Sign in first');
+      validateDashboardPhoto(file);
+      const blob = await optimizeImage(file, { maxWidth: 1200, maxHeight: 1200 });
+      const uuid = crypto.randomUUID();
+      const photo = { id: `photo:${uuid}`, path: `${user.id}/${uuid}.jpg`, name: file.name.replace(/\.[^.]+$/, '') || 'Photo tile' };
+      pending.current.set(photo.id, { blob, preview: URL.createObjectURL(blob) });
+      setPhotos(p => [...p, photo]);
+      setOrder(o => [...o, photo.id]);
+    } catch (e) {
+      toast({ title: 'Could not add photo', description: (e as Error).message, variant: 'destructive' });
+    } finally { setPhotoBusy(false); }
+  };
+  const saveDashboard = async () => {
+    setPhotoBusy(true);
+    const uploaded: string[] = [];
+    try {
+      for (const photo of photos) {
+        const draft = pending.current.get(photo.id);
+        if (!draft) continue;
+        const { error } = await supabase.storage.from('dashboard-images').upload(photo.path, draft.blob, { contentType: 'image/jpeg' });
+        if (error) throw error;
+        uploaded.push(photo.path);
+      }
+      await save.mutateAsync({ tile_order: order, hidden_tiles: hidden, image_tiles: photos });
+    } catch (e) {
+      if (uploaded.length) await supabase.storage.from('dashboard-images').remove(uploaded);
+      toast({ title: 'Could not save dashboard', description: (e as Error).message, variant: 'destructive' });
+      setPhotoBusy(false);
+      return;
+    }
+    const removed = savedPhotos.filter(p => !photos.some(x => x.id === p.id)).map(p => p.path);
+    if (removed.length) {
+      const { error } = await supabase.storage.from('dashboard-images').remove(removed);
+      if (error) toast({ title: 'Dashboard saved', description: 'Removed photos are hidden, but their stored files could not be cleared.' });
+    }
+    clearPending();
+    setEditing(false);
+    setPhotoBusy(false);
+  };
   return (
     <div className="container mx-auto max-w-6xl px-4 pb-10 pt-3 sm:px-6 sm:pt-6">
       <header className="mb-6 flex flex-wrap justify-between items-center gap-3">
@@ -158,25 +239,29 @@ export default function DashboardPage() {
           <p className="mb-1 text-sm font-medium text-muted-foreground">
             Your family, all in one place
           </p>
+          <div className="flex items-center gap-1">
           <h2 className="text-3xl font-bold sm:text-4xl">
             {editing ? "Edit your dashboard" : "What do you need?"}
           </h2>
-        </div>
         {!editing && (
           <Button
-            variant="outline"
-            className="min-h-11"
+            variant="ghost"
+            size="icon"
+            aria-label="Edit dashboard"
+            className="h-11 w-11 shrink-0 text-muted-foreground"
             disabled={query.isLoading || query.isError}
             onClick={() => {
               setOrder(layout.order);
               setHidden(layout.hidden);
+              setPhotos(savedPhotos);
               setEditing(true);
             }}
           >
-            <Pencil className="mr-2 h-4 w-4" />
-            Edit dashboard
+            <Pencil className="h-5 w-5" />
           </Button>
         )}
+          </div>
+        </div>
       </header>
       {query.isError && (
         <div role="alert" className="mb-4">
@@ -187,27 +272,22 @@ export default function DashboardPage() {
         </div>
       )}
       {editing && (
-        <div className="mb-5 rounded-lg border border-primary bg-soft-primary p-4">
+        <div aria-busy={photoBusy || save.isPending} className="mb-5 rounded-lg border border-primary bg-soft-primary p-4">
           <p className="font-semibold">Edit mode · changes are just for you</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Drag the handles or use the arrows. Hide a tile without removing its
             section or reminders.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" aria-label="Choose dashboard photo" onChange={e => {
+            const file = e.target.files?.[0];
+            if (file) void addPhoto(file);
+            e.target.value = '';
+          }} />
+          <fieldset disabled={photoBusy || save.isPending} className="mt-3 flex flex-wrap gap-2">
+            <Button variant="outline" className="min-h-11" onClick={() => fileInput.current?.click()}><ImagePlus className="mr-2 h-4 w-4" />Add image tile</Button>
             <Button
               className="min-h-11"
-              disabled={save.isPending}
-              onClick={async () => {
-                try {
-                  await save.mutateAsync({
-                    tile_order: order,
-                    hidden_tiles: hidden,
-                  });
-                  setEditing(false);
-                } catch {
-                  /* toast */
-                }
-              }}
+              onClick={() => void saveDashboard()}
             >
               {save.isPending ? "Saving…" : "Save dashboard"}
             </Button>
@@ -215,7 +295,7 @@ export default function DashboardPage() {
               variant="outline"
               className="min-h-11"
               disabled={save.isPending}
-              onClick={() => setEditing(false)}
+              onClick={() => { clearPending(); setEditing(false); }}
             >
               Cancel
             </Button>
@@ -223,13 +303,14 @@ export default function DashboardPage() {
               variant="outline"
               className="min-h-11"
               onClick={() => {
-                setOrder(ids);
+                setOrder(allIds);
                 setHidden([]);
               }}
             >
               Reset layout
             </Button>
-          </div>
+          </fieldset>
+          {photoBusy && <p role="status" className="mt-2 text-sm">Preparing photos…</p>}
           {hidden.length > 0 && (
             <div className="mt-4">
               <h3 className="text-sm font-semibold">Hidden tiles</h3>
@@ -241,7 +322,7 @@ export default function DashboardPage() {
                     className="min-h-11"
                     onClick={() => setHidden(hidden.filter((x) => x !== id))}
                   >
-                    Restore {tiles.find((t) => t.id === id)?.name}
+                    Restore {allTiles.find((t) => t.id === id)?.name}
                   </Button>
                 ))}
               </div>
@@ -257,7 +338,7 @@ export default function DashboardPage() {
         <SortableContext items={visible} strategy={rectSortingStrategy}>
           <nav
             aria-label="Family Hub sections"
-            className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
+            className={cn("grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3", photoBusy && "pointer-events-none opacity-70")}
           >
             {visible.map((id, index) => {
               if (editing)
@@ -265,13 +346,18 @@ export default function DashboardPage() {
                   <EditTile
                     key={id}
                     id={id}
-                    name={tiles.find((t) => t.id === id)!.name}
+                    name={allTiles.find((t) => t.id === id)!.name}
+                    photo={photos.find(p => p.id === id)}
+                    preview={pending.current.get(id)?.preview}
+                    remove={photos.some(p => p.id === id) ? () => removePhoto(id) : undefined}
                     first={index === 0}
                     last={index === visible.length - 1}
                     hide={() => setHidden([...hidden, id])}
                     move={(delta) => move(id, delta)}
                   />
                 );
+              const photo = savedPhotos.find(p => p.id === id);
+              if (photo) return <DashboardPhotoTile key={id} photo={photo} />;
               if (id === "school")
                 return (
                   <div key={id} className="col-span-2 min-w-0">
