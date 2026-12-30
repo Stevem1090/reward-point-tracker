@@ -23,7 +23,7 @@
 ## Bill one-month changes
 - [x] Store one change per bill per pay period and apply it to summary totals, exports and advice
 - [x] Add, plan ahead and remove changes from inside the bill's edit screen
-- [ ] Confirm whether the changed amount means the month total or each payment — waiting for the user's answer
+- [x] Confirmed changed amount means the total for that month
 
 ## Meal suggestions and half-star reviews
 - [x] Preserve all existing dinners as context during partial regeneration and reject duplicates
@@ -65,8 +65,10 @@
 - [x] Phase 2 batch flow (Add item, background analysis max 2, batch list, Run batch with dry run, docked runner, pause/stop, 30s pause, keep-awake, stop on unknown/login/captcha, local persistence + resume, summary, 25-item cap, "Accept all suggested prices")
 
 ## Annual dates and editable dashboard
-- [ ] Store family annual dates, personal dashboard layouts/preferences and idempotent reminder batches
-- [ ] Add annual-date editing, ages, filters and personal notification switch
-- [ ] Add wide expandable school/annual tiles and dashboard reorder/hide/restore edit mode
-- [ ] Build grouped card tasks, secure notification actions and scheduled morning reminders
-- [ ] Test date rules, reminder grouping, dashboard saves and mobile layout; deploy and schedule
+- [x] Store family annual dates, personal dashboard layouts/preferences and idempotent reminder batches
+- [x] Add annual-date editing, ages, filters and personal notification switch
+- [x] Add wide expandable school/annual tiles and dashboard reorder/hide/restore edit mode
+- [x] Build grouped card tasks, secure notification actions and scheduled morning reminders
+- [x] Test date rules, reminder grouping, dashboard saves and mobile layout; deploy and schedule
+
+- [ ] Confirm annual reminders and Mark done arrive on a physical phone — requires an upcoming family date and notification-enabled phone; the new Android category needs the next APK.
