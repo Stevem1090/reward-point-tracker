@@ -26,7 +26,7 @@ export default function DashboardTile({ path, summary, linkLabel, loading, faile
   const Icon = section.icon;
   const ready = !loading && !failed;
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="min-w-0 rounded-lg border bg-card p-4 shadow-sm sm:p-5">
+    <Collapsible open={open} onOpenChange={setOpen} className="group min-w-0 rounded-lg border bg-card p-4 shadow-sm sm:p-5">
       <div className="flex items-center gap-3">
         <span className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-lg', section.surfaceClass)}>
           <Icon className={cn('h-6 w-6', section.iconClass)} aria-hidden="true" />

@@ -34,6 +34,20 @@ describe('dashboard bills', () => {
     const r = run(bill({ frequency: 'weekly', weekly_days: ['Tuesday', 'Wednesday'], overrides }));
     expect(r).toMatchObject({ total: 45, leftTotal: 15 });
   });
+  it('caps recurring payments at their expiry date', () => {
+    expect(run(bill({ frequency: 'daily', expiry_date: '2027-01-16' }))).toMatchObject({ total: 210, leftTotal: 30 });
+    expect(run(bill({ frequency: 'daily', expiry_date: '2026-12-20' }))).toMatchObject({ total: 0, leftTotal: 0 });
+  });
+  it('only leaves dated yearly and one-time bills with dates still ahead', () => {
+    expect(run(bill({ frequency: 'yearly', payment_date: '2027-01-20' })).leftTotal).toBe(10);
+    expect(run(bill({ frequency: 'one-time', payment_date: '2027-01-05' }))).toMatchObject({ total: 10, leftTotal: 0 });
+    expect(run(bill({ frequency: 'one-time', payment_date: '2027-01-27' })).total).toBe(0);
+  });
+  it('keeps undated custom bills outstanding instead of inventing dates', () => {
+    const r = run(bill({ frequency: 'custom', custom_count: 4 }));
+    expect(r).toMatchObject({ total: 40, leftTotal: 40 });
+    expect(r.left[0].dates).toEqual([]);
+  });
   it('starts the next period on the 27th', () => {
     expect(run(bill({}), new Date('2026-12-31T12:00:00Z'))).toMatchObject({ periodKey: '2027-01', leftTotal: 10 });
   });

@@ -50,7 +50,7 @@ export default function MealsTile() {
       ) : undefined}
       moreLabel="Show the whole week"
     >
-      <p className={tonight ? 'break-words text-base font-medium' : 'text-muted-foreground'}>{tonight ?? 'No dinner planned'}</p>
+      <p className={tonight ? 'break-words text-base font-medium line-clamp-2 group-data-[state=open]:line-clamp-none' : 'text-muted-foreground'}>{tonight ?? 'No dinner planned'}</p>
     </DashboardTile>
   );
 }

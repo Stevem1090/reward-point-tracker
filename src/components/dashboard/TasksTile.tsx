@@ -32,7 +32,7 @@ export default function TasksTile() {
         />
       </label>
       <Link to={`/tasks?task=${t.id}`} className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 py-2">
-        <span className="min-w-0 break-words font-medium">{t.title}</span>
+        <span className="min-w-0 break-words font-medium line-clamp-2 group-data-[state=open]:line-clamp-none">{t.title}</span>
         <span className={cn('text-xs text-muted-foreground', isOverdue(t) && 'text-destructive')}>
           {isOverdue(t) && 'Overdue · '}{formatTaskDue(t.due_at!, now)}
         </span>

@@ -81,3 +81,5 @@
 ## Useful dashboard tiles
 - [x] Tasks, Bills and Meals summaries with inline expansion; icon-left layout for every tile
 - [x] Choose the dashboard bills account in Bills settings
+- [x] Test personal-task filtering, completion, bill totals/remaining payments and weekly dinners; mobile and desktop checks pass with sample data
+- [ ] Verify real signed-in dashboard data and task completion — this external Supabase project cannot provide a preview test session
