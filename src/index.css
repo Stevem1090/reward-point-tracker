@@ -134,3 +134,29 @@
   .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
 }
+
+/* Adapt to the actual tile width, not the device width. */
+@layer components {
+  .dashboard-tile-shell { container-type: inline-size; container-name: dashboard-tile; }
+  .dashboard-tile-shell > .dashboard-tile-card { height: 100%; }
+  .dashboard-tile-shell .dashboard-tile-card { overflow-wrap: anywhere; }
+  .dashboard-tile-shell .dashboard-tile-footer svg { flex-shrink: 0; }
+  @container dashboard-tile (max-width: 260px) {
+    .dashboard-tile-shell .dashboard-tile-card { padding: 12px; }
+    .dashboard-tile-shell .dashboard-tile-header { gap: 8px; align-items: flex-start; }
+    .dashboard-tile-shell .dashboard-tile-icon { width: 36px; height: 36px; }
+    .dashboard-tile-shell .dashboard-tile-icon svg { width: 20px; height: 20px; }
+    .dashboard-tile-shell .dashboard-tile-header h3 { font-size: 14px; line-height: 1.25; }
+    .dashboard-tile-shell .dashboard-tile-footer { flex-direction: column; align-items: flex-start; }
+    .dashboard-tile-shell .dashboard-tile-footer a, .dashboard-tile-footer button { max-width: 100%; text-align: left; }
+    .dashboard-tile-shell .dashboard-bill-totals { grid-template-columns: minmax(0, 1fr); }
+    .dashboard-tile-shell .dashboard-bill-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .dashboard-tile-shell .dashboard-meal-row { flex-direction: column; gap: 2px; }
+    .dashboard-tile-shell .dashboard-meal-row > span:first-child { width: auto; }
+    .dashboard-tile-shell .dashboard-school-event, .dashboard-school-day { padding-left: 8px; padding-right: 8px; }
+    .dashboard-tile-shell .dashboard-school-action { padding: 8px; }
+    .dashboard-tile-shell .dashboard-school-action > div { flex-direction: column-reverse; align-items: flex-end; gap: 0; }
+    .dashboard-tile-shell .dashboard-school-action > div > div { width: 100%; }
+    .dashboard-tile-shell .dashboard-tile-card button { white-space: normal; }
+  }
+}

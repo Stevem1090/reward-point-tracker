@@ -1,0 +1,1 @@
+ALTER TABLE public.personal_dashboard_settings ADD COLUMN full_width_tiles jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(full_width_tiles) = 'array');

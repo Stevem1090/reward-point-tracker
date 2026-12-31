@@ -50,7 +50,7 @@ function SchoolEventItem({ event, actions, onDelete }: { event: SchoolEvent; act
 
   return (
     <SwipeToDelete onDelete={onDelete}>
-      <div className="px-4 py-3">
+      <div className="dashboard-school-event px-4 py-3">
         <Collapsible>
           <CollapsibleTrigger className="group flex min-h-11 w-full min-w-0 items-start gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className="min-w-0 flex-1">
@@ -77,7 +77,7 @@ function SchoolEventItem({ event, actions, onDelete }: { event: SchoolEvent; act
               </AccordionTrigger>
               <AccordionContent className="space-y-2 pb-1">
                 {actions.map((action) => (
-                  <div key={action.id} className="space-y-2 rounded-lg bg-muted/40 p-3">
+                  <div key={action.id} className="dashboard-school-action space-y-2 rounded-lg bg-muted/40 p-3">
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
                         <p className="break-words text-sm font-medium">{action.description}</p>
@@ -121,8 +121,8 @@ export default function SchoolEventsWidget() {
 
   return (
     <>
-      <Collapsible open={expanded} onOpenChange={setExpanded} className="min-w-0 rounded-lg border bg-card p-4 shadow-sm sm:p-5">
-        <div className="flex items-center gap-3"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-soft-blue"><CalendarDays className="h-6 w-6 text-kid-blue" /></span><div><h3 className="text-base font-bold">School events</h3><p className="text-xs text-muted-foreground">Today · {today.length} event{today.length === 1 ? '' : 's'} · {todayActions.length} action{todayActions.length === 1 ? '' : 's'}</p></div></div>
+      <Collapsible open={expanded} onOpenChange={setExpanded} className="dashboard-tile-card min-w-0 rounded-lg border bg-card p-4 shadow-sm sm:p-5">
+        <div className="dashboard-tile-header flex items-center gap-3"><span className="dashboard-tile-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-soft-blue"><CalendarDays className="h-6 w-6 text-kid-blue" /></span><div className="min-w-0"><h3 className="text-base font-bold break-words">School events</h3><p className="text-xs text-muted-foreground">Today · {today.length} event{today.length === 1 ? '' : 's'} · {todayActions.length} action{todayActions.length === 1 ? '' : 's'}</p></div></div>
         <div className="mt-3 text-sm text-muted-foreground">{failed ? 'Could not load school events.' : loading ? 'Loading…' : !today.length ? 'No school events today.' : today.slice(0,2).map(event=><p key={event.id} className="truncate">{event.title}</p>)}</div>
         <CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-medium text-primary">{expanded ? 'Show less school events' : `Show school events · ${events.length} upcoming`}<ChevronDown className={`h-4 w-4 ${expanded?'rotate-180':''}`} /></CollapsibleTrigger>
         <CollapsibleContent>
@@ -134,7 +134,7 @@ export default function SchoolEventsWidget() {
               : !events.length ? <p className="text-muted-foreground">No school events in this period.</p>
               : groupSchoolEvents(events).map(([date, dayEvents]) => (
                 <Card key={date} className="overflow-hidden">
-                  <CardHeader className="border-b bg-soft-primary px-4 py-3"><CardTitle className="text-base leading-snug">{formatSchoolDate(date)}</CardTitle></CardHeader>
+                  <CardHeader className="dashboard-school-day border-b bg-soft-primary px-4 py-3"><CardTitle className="text-base leading-snug">{formatSchoolDate(date)}</CardTitle></CardHeader>
                   <CardContent className="divide-y p-0">
                     {dayEvents.map((event) => (
                       <SchoolEventItem

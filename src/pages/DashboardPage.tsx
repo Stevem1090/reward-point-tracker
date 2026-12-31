@@ -7,6 +7,8 @@ import {
   ArrowDown,
   ImagePlus,
   Trash2,
+  Expand,
+  Minimize,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -42,8 +44,9 @@ import { useToast } from '@/hooks/use-toast';
 import { optimizeImage } from '@/utils/imageOptimization';
 import { dashboardPhotos, validateDashboardPhoto, type DashboardPhoto } from '@/utils/dashboardPhotos';
 import DashboardPhotoTile from '@/components/annual/DashboardPhotoTile';
-// One descriptor drives both the live tile and its edit-mode width. IDs are saved per user, so keep them stable.
-const wideTiles: Record<string, ComponentType> = {
+import { normaliseFullWidthTiles, toggleTileWidth } from "@/utils/dashboardLayout";
+// Tile renderers share stable IDs; width is a separate per-user preference.
+const contentTiles: Record<string, ComponentType> = {
   school: SchoolEventsWidget,
   "/annual-dates": AnnualDatesTile,
   "/tasks": TasksTile,
@@ -65,6 +68,8 @@ function EditTile({
   photo,
   preview,
   remove,
+  fullWidth,
+  resize,
 }: {
   id: string;
   name: string;
@@ -75,6 +80,8 @@ function EditTile({
   photo?: DashboardPhoto;
   preview?: string;
   remove?: () => void;
+  fullWidth: boolean;
+  resize: () => void;
 }) {
   const {
     attributes,
@@ -86,12 +93,13 @@ function EditTile({
   } = useSortable({ id });
   return (
     <div
+      data-testid={`edit-tile:${id}`}
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         "min-w-0 rounded-lg border-2 border-dashed border-primary bg-soft-primary p-4",
         isDragging && "opacity-60",
-        wideTiles[id] && "col-span-2",
+        fullWidth && "col-span-2",
       )}
     >
       {photo && <div className="mb-3"><DashboardPhotoTile photo={photo} preview={preview} /></div>}
@@ -107,6 +115,10 @@ function EditTile({
         <h3 className="font-bold break-words">{name}</h3>
       </div>
       <div className="mt-3 flex flex-wrap gap-1">
+        <Button variant="outline" className="min-h-11 px-2 text-xs" aria-label={`Make ${name} ${fullWidth ? 'half' : 'full'} width`} aria-pressed={fullWidth} onClick={resize}>
+          {fullWidth ? <Minimize className="mr-1 h-4 w-4 shrink-0" /> : <Expand className="mr-1 h-4 w-4 shrink-0" />}
+          {fullWidth ? '50% width' : '100% width'}
+        </Button>
         <Button
           variant="outline"
           size="icon"
@@ -161,6 +173,8 @@ export default function DashboardPage() {
   useEffect(() => () => clearPending(), []);
   const [order, setOrder] = useState<string[]>(ids);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [fullWidth, setFullWidth] = useState<string[]>([]);
+  const savedFullWidth = normaliseFullWidthTiles(query.data?.full_width_tiles, allIds);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, {
@@ -196,6 +210,7 @@ export default function DashboardPage() {
     setPhotos(photos.filter(p => p.id !== id));
     setOrder(order.filter(x => x !== id));
     setHidden(hidden.filter(x => x !== id));
+    setFullWidth(w => w.filter(x => x !== id));
     const draft = pending.current.get(id);
     if (draft) URL.revokeObjectURL(draft.preview);
     pending.current.delete(id);
@@ -226,7 +241,7 @@ export default function DashboardPage() {
         if (error) throw error;
         uploaded.push(photo.path);
       }
-      await save.mutateAsync({ tile_order: order, hidden_tiles: hidden, image_tiles: photos });
+      await save.mutateAsync({ tile_order: order, hidden_tiles: hidden, image_tiles: photos, full_width_tiles: normaliseFullWidthTiles(fullWidth, allIds) });
     } catch (e) {
       if (uploaded.length) await supabase.storage.from('dashboard-images').remove(uploaded);
       toast({ title: 'Could not save dashboard', description: (e as Error).message, variant: 'destructive' });
@@ -264,6 +279,7 @@ export default function DashboardPage() {
               setOrder(layout.order);
               setHidden(layout.hidden);
               setPhotos(savedPhotos);
+              setFullWidth(savedFullWidth);
               setEditing(true);
             }}
           >
@@ -286,7 +302,7 @@ export default function DashboardPage() {
           <p className="font-semibold">Edit mode · changes are just for you</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Drag the handles or use the arrows. Hide a tile without removing its
-            section or reminders.
+            section or reminders. Use 100% width to stretch a tile, or 50% width to make it compact.
           </p>
           <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" aria-label="Choose dashboard photo" onChange={e => {
             const file = e.target.files?.[0];
@@ -315,6 +331,7 @@ export default function DashboardPage() {
               onClick={() => {
                 setOrder(allIds);
                 setHidden([]);
+                setFullWidth([]);
               }}
             >
               Reset layout
@@ -355,6 +372,8 @@ export default function DashboardPage() {
                 return (
                   <EditTile
                     key={id}
+                    fullWidth={fullWidth.includes(id)}
+                    resize={() => setFullWidth(w => toggleTileWidth(w, id))}
                     id={id}
                     name={allTiles.find((t) => t.id === id)!.name}
                     photo={photos.find(p => p.id === id)}
@@ -367,26 +386,27 @@ export default function DashboardPage() {
                   />
                 );
               const photo = savedPhotos.find(p => p.id === id);
-              if (photo) return <DashboardPhotoTile key={id} photo={photo} />;
-              const Wide = wideTiles[id];
-              if (Wide)
+              const shellClass = cn("dashboard-tile-shell min-w-0", savedFullWidth.includes(id) && "col-span-2");
+              if (photo) return <div key={id} data-testid={`tile:${id}`} className={shellClass}><DashboardPhotoTile photo={photo} /></div>;
+              const Content = contentTiles[id];
+              if (Content)
                 return (
-                  <div key={id} className="col-span-2 min-w-0">
-                    <Wide />
+                  <div key={id} data-testid={`tile:${id}`} className={shellClass}>
+                    <Content />
                   </div>
                 );
               const section = appSections.find((s) => s.path === id)!;
               const Icon = section.icon;
               return (
+                <div key={id} data-testid={`tile:${id}`} className={shellClass}>
                 <Link
-                  key={id}
                   to={section.path}
-                  className="group min-w-0 rounded-lg border bg-card p-4 text-card-foreground shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+                  className="dashboard-tile-card block group min-w-0 rounded-lg border bg-card p-4 text-card-foreground shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
                 >
-                  <span className="flex min-w-0 items-center gap-3">
+                  <span className="dashboard-tile-header flex min-w-0 items-center gap-3">
                     <span
                       className={cn(
-                        "flex h-12 w-12 shrink-0 items-center justify-center rounded-lg",
+                        "dashboard-tile-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-lg",
                         section.surfaceClass,
                       )}
                     >
@@ -403,6 +423,7 @@ export default function DashboardPage() {
                     {section.description}
                   </span>
                 </Link>
+                </div>
               );
             })}
           </nav>

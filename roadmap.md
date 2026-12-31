@@ -83,3 +83,8 @@
 - [x] Choose the dashboard bills account in Bills settings
 - [x] Test personal-task filtering, completion, bill totals/remaining payments and weekly dinners; mobile and desktop checks pass with sample data
 - [ ] Verify real signed-in dashboard data and task completion — this external Supabase project cannot provide a preview test session
+
+## Adjustable dashboard widths
+- [x] Default every tile to half-width; add personal saved full-width choices in Edit mode
+- [x] Adapt summaries, lists and photos to both widths; phone/desktop sample-data checks pass for Save, Cancel, reset and reload; all 102 tests pass
+- [ ] Verify width saving in a real signed-in session — this user-managed Supabase project cannot provide a sandbox session

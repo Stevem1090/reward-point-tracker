@@ -41,7 +41,7 @@ export default function BillsTile() {
       more={result?.left.length ? (
         <ul className="mt-3">
           {result.left.map((item) => (
-            <li key={item.bill.id} className="flex items-center justify-between gap-3 border-t py-2">
+            <li key={item.bill.id} className="dashboard-bill-row flex items-center justify-between gap-3 border-t py-2">
               <span className="min-w-0">
                 <span className="block break-words font-medium">{item.bill.name}</span>
                 <span className="text-xs text-muted-foreground">{when(item)}</span>
@@ -54,7 +54,7 @@ export default function BillsTile() {
       moreLabel={`Show ${result?.left.length} left to pay`}
     >
       {result ? (
-        <dl className="grid grid-cols-2 gap-3">
+        <dl className="dashboard-bill-totals grid grid-cols-2 gap-3">
           <div>
             <dt className="text-xs text-muted-foreground">Total bills</dt>
             <dd className="text-lg font-bold">{gbp.format(result.total)}</dd>

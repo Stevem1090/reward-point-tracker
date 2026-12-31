@@ -105,6 +105,7 @@ export function useDashboardSettings() {
     mutationFn: async (value: {
       tile_order?: string[];
       hidden_tiles?: string[];
+      full_width_tiles?: string[];
       annual_notifications?: boolean;
       image_tiles?: import('@/utils/dashboardPhotos').DashboardPhoto[];
     }) => {

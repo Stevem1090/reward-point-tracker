@@ -1603,6 +1603,7 @@ export type Database = {
         Row: {
           annual_notifications: boolean
           created_at: string
+          full_width_tiles: NonNullable<Json>
           hidden_tiles: NonNullable<Json>
           image_tiles: NonNullable<Json>
           tile_order: NonNullable<Json>
@@ -1613,6 +1614,7 @@ export type Database = {
         Insert: {
           annual_notifications?: boolean
           created_at?: string
+          full_width_tiles?: NonNullable<Json>
           hidden_tiles?: NonNullable<Json>
           image_tiles?: NonNullable<Json>
           tile_order?: NonNullable<Json>
@@ -1622,6 +1624,7 @@ export type Database = {
         Update: {
           annual_notifications?: boolean
           created_at?: string
+          full_width_tiles?: NonNullable<Json>
           hidden_tiles?: NonNullable<Json>
           image_tiles?: NonNullable<Json>
           tile_order?: NonNullable<Json>

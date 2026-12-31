@@ -41,7 +41,7 @@ export default function MealsTile() {
       more={week.some((d) => d.dinner) ? (
         <ul className="mt-3">
           {week.map(({ day, dinner }, i) => (
-            <li key={day} aria-current={i === todayIndex ? 'date' : undefined} className={cn('flex gap-3 border-t py-2', i === todayIndex && 'font-semibold')}>
+            <li key={day} aria-current={i === todayIndex ? 'date' : undefined} className={cn('dashboard-meal-row flex gap-3 border-t py-2', i === todayIndex && 'font-semibold')}>
               <span className="w-24 shrink-0 text-muted-foreground">{day}</span>
               <span className={cn('min-w-0 break-words', !dinner && 'text-muted-foreground')}>{dinner ?? 'No dinner planned'}</span>
             </li>

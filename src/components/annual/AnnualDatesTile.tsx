@@ -41,14 +41,14 @@ export default function AnnualDatesTile() {
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="min-w-0 rounded-lg border bg-card p-4 shadow-sm sm:p-5"
+      className="dashboard-tile-card min-w-0 rounded-lg border bg-card p-4 shadow-sm sm:p-5"
     >
-      <div className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-soft-primary">
+      <div className="dashboard-tile-header flex items-center gap-3">
+        <span className="dashboard-tile-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-soft-primary">
           <CalendarHeart className="h-6 w-6 text-primary" />
         </span>
         <div className="min-w-0">
-          <h3 className="text-base font-bold">Birthdays & annual dates</h3>
+          <h3 className="text-base font-bold break-words">Birthdays & annual dates</h3>
           <p className="text-xs text-muted-foreground">
             Coming up in the next two weeks
           </p>
@@ -81,7 +81,7 @@ export default function AnnualDatesTile() {
       <CollapsibleContent>
         <ul>{dates.slice(2).map(row)}</ul>
       </CollapsibleContent>
-      <div className="flex flex-wrap justify-between gap-2">
+      <div className="dashboard-tile-footer flex flex-wrap justify-between gap-2">
         {dates.length > 2 && (
           <CollapsibleTrigger className="flex min-h-11 items-center gap-2 text-sm font-medium text-primary">
             {open ? "Show fewer" : `Show all ${dates.length} dates`}

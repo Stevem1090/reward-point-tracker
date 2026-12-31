@@ -16,7 +16,7 @@ export default function DashboardPhotoTile({ photo, preview }: { photo: Dashboar
   });
   const url = preview || query.data;
   return (
-    <div className="relative min-h-[148px] min-w-0 overflow-hidden rounded-lg border bg-card shadow-sm sm:min-h-[190px]">
+    <div className="dashboard-tile-card relative min-h-[148px] min-w-0 overflow-hidden rounded-lg border bg-card shadow-sm sm:min-h-[190px]">
       {url ? <img src={url} alt={photo.name} className="absolute inset-0 h-full w-full object-cover" /> :
         <div className="flex h-full min-h-[148px] items-center justify-center p-4 text-sm text-muted-foreground">
           {query.isError ? <button className="min-h-11" onClick={() => void query.refetch()}>Photo unavailable · Retry</button> : 'Loading photo…'}

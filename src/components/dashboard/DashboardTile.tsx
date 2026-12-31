@@ -19,20 +19,20 @@ interface Props {
   moreLabel?: string;
 }
 
-/** Wide dashboard tile: icon, name and summary on top, a short preview, and the rest behind an accordion. */
+/** Adaptive dashboard tile: icon, name and summary on top, a short preview, and the rest behind an accordion. */
 export default function DashboardTile({ path, summary, linkLabel, loading, failed, onRetry, children, more, moreLabel }: Props) {
   const [open, setOpen] = useState(false);
   const section = appSections.find((s) => s.path === path)!;
   const Icon = section.icon;
   const ready = !loading && !failed;
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="group min-w-0 rounded-lg border bg-card p-4 shadow-sm sm:p-5">
-      <div className="flex items-center gap-3">
-        <span className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-lg', section.surfaceClass)}>
+    <Collapsible open={open} onOpenChange={setOpen} className="dashboard-tile-card group min-w-0 rounded-lg border bg-card p-4 shadow-sm sm:p-5">
+      <div className="dashboard-tile-header flex items-center gap-3">
+        <span className={cn('dashboard-tile-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-lg', section.surfaceClass)}>
           <Icon className={cn('h-6 w-6', section.iconClass)} aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h3 className="text-base font-bold">{section.shortName}</h3>
+          <h3 className="text-base font-bold break-words">{section.shortName}</h3>
           {ready && <p className="text-xs text-muted-foreground">{summary}</p>}
         </div>
       </div>
@@ -47,7 +47,7 @@ export default function DashboardTile({ path, summary, linkLabel, loading, faile
         ) : children}
       </div>
       {ready && more && <CollapsibleContent className="text-sm">{more}</CollapsibleContent>}
-      <div className="mt-1 flex flex-wrap justify-between gap-x-3">
+      <div className="dashboard-tile-footer mt-1 flex flex-wrap justify-between gap-x-3">
         {ready && more && (
           <CollapsibleTrigger className="flex min-h-11 items-center gap-2 text-sm font-medium text-primary">
             {open ? 'Show less' : moreLabel}
