@@ -241,6 +241,28 @@ export const BillAccountManager = () => {
             </CardContent>
           </Card>
 
+          <Card>
+            <CardContent className="space-y-2 py-4">
+              <Label htmlFor="dashboard_account">Dashboard Bills tile</Label>
+              <Select
+                value={accounts.find((a) => a.show_on_dashboard)?.id ?? ''}
+                onValueChange={(id) => void updateAccount(id, { show_on_dashboard: true }).catch(() => undefined)}
+              >
+                <SelectTrigger id="dashboard_account" className="min-h-11">
+                  <SelectValue placeholder="Choose an account" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                The dashboard only counts bills paid from this account. Applies to the whole family.
+              </p>
+            </CardContent>
+          </Card>
+
           <div className="grid gap-3">
             {accounts.map((account) => {
               const signed = getAccountBalanceSigned(account);

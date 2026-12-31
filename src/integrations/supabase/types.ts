@@ -184,6 +184,7 @@ export type Database = {
           id: string
           name: string
           promo_end_date: string | null
+          show_on_dashboard: boolean
           sort_order: number
         }
         ComputedFields: never
@@ -198,6 +199,7 @@ export type Database = {
           id?: string
           name: string
           promo_end_date?: string | null
+          show_on_dashboard?: boolean
           sort_order?: number
         }
         Update: {
@@ -211,6 +213,7 @@ export type Database = {
           id?: string
           name?: string
           promo_end_date?: string | null
+          show_on_dashboard?: boolean
           sort_order?: number
         }
         Relationships: [

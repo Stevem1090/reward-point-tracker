@@ -1,6 +1,5 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, type ComponentType } from "react";
 import {
-  ArrowRight,
   Pencil,
   GripVertical,
   EyeOff,
@@ -32,6 +31,9 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import SchoolEventsWidget from "@/components/school/SchoolEventsWidget";
 import AnnualDatesTile from "@/components/annual/AnnualDatesTile";
+import TasksTile from "@/components/dashboard/TasksTile";
+import BillsTile from "@/components/dashboard/BillsTile";
+import MealsTile from "@/components/dashboard/MealsTile";
 import { useDashboardSettings } from "@/hooks/useAnnualDates";
 import { normaliseLayout } from "../../supabase/functions/_shared/annualDates";
 import { useAuth } from '@/contexts/AuthContext';
@@ -40,6 +42,14 @@ import { useToast } from '@/hooks/use-toast';
 import { optimizeImage } from '@/utils/imageOptimization';
 import { dashboardPhotos, validateDashboardPhoto, type DashboardPhoto } from '@/utils/dashboardPhotos';
 import DashboardPhotoTile from '@/components/annual/DashboardPhotoTile';
+// One descriptor drives both the live tile and its edit-mode width. IDs are saved per user, so keep them stable.
+const wideTiles: Record<string, ComponentType> = {
+  school: SchoolEventsWidget,
+  "/annual-dates": AnnualDatesTile,
+  "/tasks": TasksTile,
+  "/bills": BillsTile,
+  "/meals": MealsTile,
+};
 const tiles = [
   { id: "school", name: "School events" },
   ...appSections.map((s) => ({ id: s.path, name: s.shortName })),
@@ -81,7 +91,7 @@ function EditTile({
       className={cn(
         "min-w-0 rounded-lg border-2 border-dashed border-primary bg-soft-primary p-4",
         isDragging && "opacity-60",
-        (id === "school" || id === "/annual-dates") && "col-span-2",
+        wideTiles[id] && "col-span-2",
       )}
     >
       {photo && <div className="mb-3"><DashboardPhotoTile photo={photo} preview={preview} /></div>}
@@ -358,16 +368,11 @@ export default function DashboardPage() {
                 );
               const photo = savedPhotos.find(p => p.id === id);
               if (photo) return <DashboardPhotoTile key={id} photo={photo} />;
-              if (id === "school")
+              const Wide = wideTiles[id];
+              if (Wide)
                 return (
                   <div key={id} className="col-span-2 min-w-0">
-                    <SchoolEventsWidget />
-                  </div>
-                );
-              if (id === "/annual-dates")
-                return (
-                  <div key={id} className="col-span-2 min-w-0">
-                    <AnnualDatesTile />
+                    <Wide />
                   </div>
                 );
               const section = appSections.find((s) => s.path === id)!;
@@ -378,24 +383,23 @@ export default function DashboardPage() {
                   to={section.path}
                   className="group min-w-0 rounded-lg border bg-card p-4 text-card-foreground shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
                 >
-                  <span
-                    className={cn(
-                      "mb-5 flex h-12 w-12 items-center justify-center rounded-lg",
-                      section.surfaceClass,
-                    )}
-                  >
-                    <Icon
-                      className={cn("h-6 w-6", section.iconClass)}
-                      aria-hidden="true"
-                    />
-                  </span>
-                  <span className="flex min-w-0 items-center justify-between gap-2">
-                    <span className="min-w-0 text-base font-bold sm:text-lg">
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={cn(
+                        "flex h-12 w-12 shrink-0 items-center justify-center rounded-lg",
+                        section.surfaceClass,
+                      )}
+                    >
+                      <Icon
+                        className={cn("h-6 w-6", section.iconClass)}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span className="min-w-0 break-words text-base font-bold leading-tight">
                       {section.shortName}
                     </span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                   </span>
-                  <span className="mt-1 hidden text-sm text-muted-foreground sm:block">
+                  <span className="mt-3 block text-xs text-muted-foreground sm:text-sm">
                     {section.description}
                   </span>
                 </Link>

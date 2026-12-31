@@ -77,3 +77,7 @@
 - [x] Move edit to a compact title pencil and add private, opt-in photo tiles with reorder/hide/delete
 - [x] Test photo saving, cancellation, reload and mobile/desktop layout using sample accounts and storage responses; all 85 regression tests pass
 - [ ] Verify a real signed-in photo upload — this external Supabase project cannot provide a preview session
+
+## Useful dashboard tiles
+- [x] Tasks, Bills and Meals summaries with inline expansion; icon-left layout for every tile
+- [x] Choose the dashboard bills account in Bills settings

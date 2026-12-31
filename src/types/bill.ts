@@ -20,6 +20,8 @@ export interface BillAccount {
   credit_limit?: number | null;
   apr?: number | null;
   promo_end_date?: string | null;
+  /** The one account whose bills feed the dashboard Bills tile. */
+  show_on_dashboard?: boolean;
   created_at: string;
 }
 

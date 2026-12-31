@@ -65,10 +65,11 @@ export const isDateInPayPeriod = (
   return date >= startDate && date <= endDate;
 };
 
-// Parse an expiry (or payment) date string into a local Date at end of day
+// Parse an expiry (or payment) date string into a local Date
 const parseDate = (value?: string | null): Date | null => {
   if (!value) return null;
-  const parsed = new Date(value);
+  // Date-only values are calendar days: read them as local midnight, not UTC.
+  const parsed = new Date(`${value.slice(0, 10)}T00:00:00`);
   return isNaN(parsed.getTime()) ? null : parsed;
 };
 
@@ -126,7 +127,7 @@ export const countWeekdayOccurrencesInRange = (
 export const countDaysInRange = (startDate: Date, endDate: Date): number => {
   if (endDate < startDate) return 0;
   const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; // +1 to include both start and end
+  return Math.round(diffTime / (1000 * 60 * 60 * 24)) + 1; // +1 to include both start and end
 };
 
 // Check if a yearly bill is due in a specific pay period
@@ -137,8 +138,8 @@ export const isPaymentDueInPayPeriod = (
 ): boolean => {
   if (!bill.payment_date) return false;
 
-  const paymentDate = new Date(bill.payment_date);
-  return isDateInPayPeriod(paymentDate, startDate, endDate);
+  const paymentDate = parseDate(bill.payment_date);
+  return !!paymentDate && isDateInPayPeriod(paymentDate, startDate, endDate);
 };
 
 // Check if a one-time bill is due in a specific pay period
@@ -149,8 +150,8 @@ export const isOneTimeBillInPayPeriod = (
 ): boolean => {
   if (!bill.payment_date) return false;
   
-  const paymentDate = new Date(bill.payment_date);
-  return isDateInPayPeriod(paymentDate, startDate, endDate);
+  const paymentDate = parseDate(bill.payment_date);
+  return !!paymentDate && isDateInPayPeriod(paymentDate, startDate, endDate);
 };
 
 // Calculate monthly payments for a bill within a pay period

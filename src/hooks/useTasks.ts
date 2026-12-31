@@ -157,6 +157,8 @@ export function useTasks() {
     sections: sectionsQ.data ?? [],
     tasks: tasksQ.data ?? [],
     isLoading: sectionsQ.isLoading || tasksQ.isLoading,
+    isError: tasksQ.isError,
+    refetch: tasksQ.refetch,
     addTask, updateTask, deleteTask, saveTaskOrder,
     addSection, renameSection, deleteSection, saveSectionOrder,
   };
